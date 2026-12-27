@@ -1,0 +1,38 @@
+import type { Place } from './astro.ts';
+
+export interface Layers {
+  figures: boolean; names: boolean; deep: boolean; grid: boolean; equator: boolean; ecliptic: boolean; ground: boolean; atmosphere: boolean;
+}
+export const state = {
+  time: Date.now(),
+  /** Segundos simulados por segundo real. */ rate: 1,
+  playing: true,
+  /** true mientras la app sigue la hora real. */ live: true,
+  mode: 'sky' as 'sky' | 'sun',
+  sunView: 'dome' as 'dome' | 'earth',
+  place: { name: 'Greenwich', detail: 'Reino Unido', lat: 51.48, lon: 0, tz: 'Europe/London' } as Place,
+  view: { az: 0, alt: 24, fov: 78 },
+  layers: { figures: true, names: true, deep: true, grid: false, equator: false, ecliptic: false, ground: true, atmosphere: true } as Layers,
+  /** Escala de Bortle: 1 cielo prístino, 9 centro de ciudad. */ bortle: 2,
+  trails: false,
+  binoculars: false,
+  red: false,
+  selected: null as string | null,
+  highlight: null as string | null,
+};
+
+const KEY = 'noctellia';
+export function save() {
+  const { place, layers, bortle } = state;
+  localStorage.setItem(KEY, JSON.stringify({ place, layers, bortle }));
+}
+export function restore(): boolean {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!s?.place?.tz || !Number.isFinite(s.place.lat)) return false;
+    state.place = s.place;
+    Object.assign(state.layers, s.layers);
+    state.bortle = s.bortle ?? 2;
+    return true;
+  } catch { return false; }
+}

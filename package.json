@@ -1,0 +1,57 @@
+{
+  "name": "noctellia",
+  "productName": "Noctellia",
+  "version": "0.1.0",
+  "description": "El cielo sobre ti, en 3D: cúpula celeste, hora dorada y astronomía para aprender mirando.",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "data": "node scripts/build-data.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource/caprasimo": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "astronomy-engine": "^2.1.19",
+    "city-timezones": "^1.3.4",
+    "d3-celestial": "^0.7.35",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "globe.gl": "^2.46.2",
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "three-globe": "^2.45.7",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "author": "betray32",
+  "build": {
+    "appId": "cl.noctellia.app",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true
+    }
+  }
+}
