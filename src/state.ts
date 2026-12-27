@@ -15,6 +15,7 @@ export const state = {
   layers: { figures: true, names: true, deep: true, grid: false, equator: false, ecliptic: false, ground: true, atmosphere: true } as Layers,
   /** Escala de Bortle: 1 cielo prístino, 9 centro de ciudad. */ bortle: 2,
   trails: false,
+  /** Apaga la luz del Sol para ver las estrellas a cualquier hora. */ stars: false,
   binoculars: false,
   red: false,
   /** auto elige según la tarjeta de video y baja sola si faltan cuadros. */ quality: 'auto' as 'auto' | 'high' | 'lite',

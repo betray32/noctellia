@@ -48,7 +48,8 @@ export class Sky {
   matrix: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   bodies = new Map<string, BodyState>();
   moons: { name: string; dir: Vec3; mag: number }[] = [];
-  sunAlt = 0; limit = 6; exposure = 1;
+  /** Altura del Sol que ilumina la escena; con las estrellas forzadas baja aunque el Sol siga arriba. */ sunAlt = 0; private hush = 0; private hushAt = 0;
+  limit = 6; exposure = 1;
   view: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   scale = 1; aspect = 1;
 
@@ -163,18 +164,22 @@ export class Sky {
       this.moons = galileanMoons(time, this.bodies.get('Jupiter')!);
     }
     const sun = refract(this.worldOf('Sun')), moon = refract(this.worldOf('Moon')), moonState = this.bodies.get('Moon')!;
-    this.sunAlt = toAltAz(sun).alt;
+    const real = toAltAz(sun), step = clamp((now - this.hushAt) / 900, 0, 0.1), goal = state.stars ? 1 : 0; this.hushAt = now;
+    this.hush += clamp(goal - this.hush, -step, step);
+    const ease = state.mode === 'sky' ? this.hush * this.hush * (3 - 2 * this.hush) : 0;
+    this.sunAlt = real.alt + (Math.min(-18, real.alt) - real.alt) * ease;
+    const lamp = ease > 0 ? fromAltAz(this.sunAlt, real.az) : sun;
     const night = clamp((-this.sunAlt - 5) / 11, 0, 1), city = Math.pow((state.bortle - 1) / 8, 1.6);
     const moonUp = clamp((moon[1] + 0.02) * 4, 0, 1) * Math.pow(moonState.lit, 2.2);
     this.exposure = table(EXPOSURE, this.sunAlt);
-    u.uSun.value.set(...sun); u.uMoon.value.set(...moon); u.uMoonDir.value.set(...moon);
+    u.uSun.value.set(...lamp); u.uMoon.value.set(...moon); u.uMoonDir.value.set(...moon);
     u.uMoonPower.value = 0.0028 * Math.pow(moonState.lit, 2.2); u.uHaze.value = 0.8 + city * 1.6;
     u.uExposure.value = this.exposure; u.uCity.value = city; u.uNight.value = night;
     // Con el Sol bajo se carga la imagen hacia el rosa y el ámbar, como la percibe el ojo.
     const warm = table([[-7, 0], [-2, 0.55], [3, 1], [9, 0.55], [18, 0]], this.sunAlt); u.uGrade.value.set(1 + 0.16 * warm, 1 - 0.20 * warm, 1 - 0.10 * warm);
-    u.uSunTint.value.set(...this.transmit(sun[1])); u.uSunLight.value = 2.2 * clamp((this.sunAlt + 0.6) / 4, 0, 1); u.uMoonLight.value = 0.045 * moonUp;
+    u.uSunTint.value.set(...this.transmit(lamp[1])); u.uSunLight.value = 2.2 * clamp((this.sunAlt + 0.6) / 4, 0, 1); u.uMoonLight.value = 0.045 * moonUp;
     u.uTime.value = (now / 1000) % 3600; u.uDpr.value = this.starScale;
-    const lutKey = [sun, moon].flat().map((x) => x.toFixed(4)).join() + u.uHaze.value.toFixed(2) + moonState.lit.toFixed(2);
+    const lutKey = [lamp, moon].flat().map((x) => x.toFixed(4)).join() + u.uHaze.value.toFixed(2) + moonState.lit.toFixed(2);
     if (lutKey !== this.lutKey) {
       this.lutKey = lutKey;
       this.engine.renderer.setRenderTarget(this.lut); this.engine.renderer.render(this.lutScene, flatCamera);

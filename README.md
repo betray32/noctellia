@@ -39,6 +39,7 @@ Para desarrollar: `npm run dev`. Pruebas de los cálculos: `npm test`. Instalado
 |---|---|
 | Rueda, `+`, `-` | Acercar y alejar |
 | Arrastrar, flechas | Mirar alrededor |
+| `E` | Ver las estrellas aunque sea de día |
 | `B` / `R` / `M` / `C` | Binoculares / Rastros / Mapa / Constelaciones |
 | `W` | Widget |
 | Espacio | Pausar el tiempo |

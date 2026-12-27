@@ -9,6 +9,8 @@ export interface Thing { id: string; name: string; kind: string; text: string; m
 export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export class Objects {
+  /** Está sobre el horizonte, pero la luz del día no deja verlo. */
+  drowned(t: Thing) { return !state.stars && state.layers.atmosphere && t.id !== 'body:Sun' && t.id !== 'body:Moon' && this.sky.sunAlt > -9 && this.world(t)[1] > 0 && this.sky.limit < (t.mag ?? 3); }
   index: { id: string; name: string; hint: string; key: string; rank: number }[] = [];
   private byHip = new Map<number, number>(); private catalog: Catalog; private sky: Sky; conName = new Map<string, string>();
   constructor(catalog: Catalog, sky: Sky) {

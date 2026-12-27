@@ -31,7 +31,7 @@ if (!known) {
   state.place = { ...state.place, guess: true }; save(); // el widget lee el mismo lugar
 }
 const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, fox, day, night, water }), nav = new Navigator(sky), things = new Objects(catalog, sky);
-let slow = 0, beforeBino = 78, hidGround = false;
+let touched = 0, slow = 0, beforeBino = 78, hidGround = false;
 const showGround = () => { if (hidGround) { hidGround = false; state.layers.ground = true; ui.syncToggles(); } };
 
 /** Aplica la calidad elegida sin reiniciar. */
@@ -57,6 +57,7 @@ const actions: Actions = {
   map() { showGround(); if (state.view.alt > 85 && state.view.fov > 150) return actions.look(24, state.place.lat < 0 ? 180 : 0, 78); if (state.binoculars) actions.binoculars(false); nav.fly(() => fromAltAz(90, 180), 216, false); },
   binoculars(on = !state.binoculars) { if (on === state.binoculars) return; state.binoculars = on; if (on) { beforeBino = state.view.fov; nav.zoom(9 / nav.goal); } else nav.zoom(beforeBino / nav.goal); ui.syncToggles(); },
   trails(on = !state.trails) { if (on === state.trails) return; state.trails = on; if (on && state.rate < 600) { state.rate = 600; state.playing = true; state.live = false; } else if (!on) state.rate = 1; ui.syncToggles(); },
+  stars(on = !state.stars) { state.stars = on; touched = performance.now(); ui.syncToggles(); },
   select(id) { state.selected = id; if (!id) { nav.follow = null; showGround(); } ui.syncToggles(); ui.renderCard(id ? things.get(id) : null); },
 };
 sky.updateTime(0);
@@ -87,7 +88,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as Element).closest('input, select, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
   const inButton = !!(e.target as Element).closest('button'), s = state.view.fov * 0.07;
   const keys: Record<string, () => void> = {
-    '/': () => ui.focusSearch(), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
+    '/': () => ui.focusSearch(), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), e: () => state.mode === 'sky' && actions.stars(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
     arrowleft: () => { nav.follow = null; nav.turn(-s, 0); }, arrowright: () => { nav.follow = null; nav.turn(s, 0); }, arrowup: () => { nav.follow = null; nav.turn(0, s); }, arrowdown: () => { nav.follow = null; nav.turn(0, -s); }, escape: () => actions.select(null), c: () => { state.layers.figures = !state.layers.figures; ui.syncToggles(); save(); },
   };
   if (e.key === ' ' && !inButton) { e.preventDefault(); ui.togglePlay(); return; }
@@ -128,7 +129,7 @@ function skyLabels(): Label[] {
 let sharp = 1;
 function resize() { W = innerWidth; H = innerHeight; engine.resize(W, H); sharp = Math.min(devicePixelRatio, 2); overlay.width = Math.round(W * sharp); overlay.height = Math.round(H * sharp); nav.size = { w: W, h: H }; }
 addEventListener('resize', resize); applyQuality(); ui.syncToggles();
-let last = performance.now(), touched = 0;
+let last = performance.now();
 for (const t of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'click']) addEventListener(t, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now: number) {
   // En ligera se dibuja a 60 cuadros mientras algo se mueve y a 24 en reposo, para cuidar batería y temperatura.

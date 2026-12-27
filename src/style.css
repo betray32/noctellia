@@ -50,6 +50,7 @@ html.mac #top { padding-left: 98px; } html.mac #search { margin-right: 0; }
 #card .kind { color: var(--ear); margin-top: 3px; } #card p.about { margin-top: 12px; }
 #card .x { position: absolute; right: 12px; top: 12px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin-top: 14px; padding-top: 13px; border-top: 2px solid var(--fur-3); } dt { color: var(--soft); } dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.drowned { margin-top: 14px; color: var(--moon); } .drowned + .row { margin-top: 8px; } .drowned + .row + .row { margin-top: 8px; }
 .row { display: flex; gap: 8px; margin-top: 16px; } .row .btn { flex: 1; }
 
 /* Panel del Sol */

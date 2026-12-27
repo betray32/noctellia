@@ -10,7 +10,7 @@ import { icons } from './icons.ts';
 
 export interface Actions {
   goTo(id: string, fov?: number): void; look(alt: number, az: number, fov: number): void; zoom(f: number): void; setTime(ms: number): void; now(): void;
-  setPlace(p: Place): void; setMode(m: 'sky' | 'sun'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; select(id: string | null): void; quality(q: 'auto' | 'high' | 'lite'): void;
+  setPlace(p: Place): void; setMode(m: 'sky' | 'sun'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; stars(on?: boolean): void; select(id: string | null): void; quality(q: 'auto' | 'high' | 'lite'): void;
 }
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -33,6 +33,7 @@ export class UI {
       <aside id="card" class="panel" aria-live="polite" hidden></aside>
       <div id="guide"><button id="fox" aria-label="Abrir o cerrar la guía de Noctellia"><img src="./img/fox.webp" alt="" draggable="false"></button><section id="bubble" class="panel" aria-label="Guía"></section></div>
       <div id="tools" class="panel" role="toolbar" aria-label="Herramientas">
+        <button class="btn" id="stars" aria-pressed="false" title="Ver las estrellas aunque sea de día (E)">${icons.stars}<span>Estrellas</span></button>
         <button class="btn" id="bino" aria-pressed="false" title="Binoculares (B)">${icons.binoculars}<span>Binoculares</span></button>
         <button class="btn" id="trails" aria-pressed="false" title="Rastro de estrellas (R)">${icons.trails}<span>Rastros</span></button>
         <button class="btn" id="map" title="Todo el cielo de una vez (M)">${icons.map}<span>Mapa</span></button>
@@ -59,7 +60,7 @@ export class UI {
     const on = (s: string, f: (e: MouseEvent) => void) => $(s).addEventListener('click', f as EventListener), a = this.act;
     document.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => (b.onclick = () => a.setMode(b.dataset.mode as 'sky')));
     document.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => (b.onclick = () => { state.sunView = b.dataset.view as 'dome'; this.syncToggles(); }));
-    on('#bino', () => a.binoculars()); on('#trails', () => a.trails()); on('#map', () => a.map()); on('#in', () => a.zoom(0.6)); on('#out', () => a.zoom(1 / 0.6));
+    on('#stars', () => a.stars()); on('#bino', () => a.binoculars()); on('#trails', () => a.trails()); on('#map', () => a.map()); on('#in', () => a.zoom(0.6)); on('#out', () => a.zoom(1 / 0.6));
     on('#layersBtn', () => { $('#layers').hidden = !$('#layers').hidden; this.syncToggles(); }); on('#nowBtn', () => a.now());
     on('#fox', () => { this.open = !this.open; this.renderGuide(); });
     on('#play', () => this.togglePlay());
@@ -97,7 +98,7 @@ export class UI {
     const press = (s: string, v: boolean) => $(s).setAttribute('aria-pressed', String(v)), sky = state.mode === 'sky';
     document.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
     document.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.sunView)));
-    press('#bino', state.binoculars); press('#trails', state.trails); $('#layersBtn').setAttribute('aria-expanded', String(!$('#layers').hidden));
+    press('#stars', state.stars); press('#bino', state.binoculars); press('#trails', state.trails); $('#layersBtn').setAttribute('aria-expanded', String(!$('#layers').hidden));
     document.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((i) => (i.checked = state.layers[i.dataset.layer as keyof Layers]));
     $<HTMLInputElement>('#bortle').value = String(state.bortle); $('#layers output').textContent = BORTLE[state.bortle];
     $('#play').innerHTML = state.playing ? icons.pause : icons.play; $('#play').setAttribute('aria-label', state.playing ? 'Pausar el tiempo' : 'Avanzar el tiempo');
@@ -160,13 +161,14 @@ export class UI {
     if (t.km) facts.push(['Distancia', t.km > 2e6 ? `${num(t.km / 1e6)} millones de km` : `${num(Math.round(t.km / 100) * 100)} km`]);
     const body = t.id.startsWith('body:') ? t.id.slice(5) : '';
     if (body === 'Moon') facts.push(['Fase', `${moonPhaseName(moonAge(state.time))}, ${Math.round(t.lit! * 100)} %`]);
-    const key = [t.id, this.day.start, state.place.lat, state.place.lon].join();
+    const drowned = this.things.drowned(t), key = [t.id, drowned, this.day.start, state.place.lat, state.place.lon].join();
     if (key === this.cardKey) { const dd = el.querySelectorAll('dd'); facts.forEach(([, v], i) => { if (dd[i].textContent !== v) dd[i].textContent = v; }); return; }
     this.cardKey = key;
     if (body) { const r = riseSet(body as 'Moon', this.day.start, state.place); facts.push(['Sale', this.hm(r.rise)], ['Se pone', this.hm(r.set)]); }
     const close = t.id.startsWith('con:') ? 'Ver completa' : 'Acercar';
-    el.innerHTML = `<button class="btn icon x" aria-label="Cerrar ficha">${icons.close}</button><h2>${esc(t.name)}</h2><p class="kind">${esc(t.kind)}</p><p class="about">${esc(t.text)}</p><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="row"><button class="btn main" id="near">${close}</button><button class="btn" id="wide">Ver alrededor</button></div>`;
+    el.innerHTML = `<button class="btn icon x" aria-label="Cerrar ficha">${icons.close}</button><h2>${esc(t.name)}</h2><p class="kind">${esc(t.kind)}</p><p class="about">${esc(t.text)}</p><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${drowned ? '<p class="drowned">A esta hora hay demasiada luz del Sol para ver esto.</p><div class="row"><button class="btn main" id="light">Mostrar las estrellas</button></div>' : ''}<div class="row"><button class="btn${drowned ? '' : ' main'}" id="near">${close}</button><button class="btn" id="wide">Ver alrededor</button></div>`;
     el.scrollTop = 0;
+    if (drowned) $('#light').onclick = () => this.act.stars(true);
     $('.x', el).onclick = () => this.act.select(null); $('#near').onclick = () => this.act.goTo(t.id, t.zoom); $('#wide').onclick = () => this.act.goTo(t.id, 60);
   }
 
