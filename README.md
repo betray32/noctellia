@@ -15,6 +15,17 @@ El cielo sobre ti, en 3D. Una app de escritorio para mirar la cúpula celeste de
 - El arco solar en 3D sobre una isla con luz y sombras reales, y la Tierra vista desde el espacio.
 - Mapa de luz de todo el año.
 
+## Calidad gráfica
+
+La app elige sola entre dos calidades según la tarjeta de video, y baja a ligera si faltan cuadros. Puedes cambiarla en **Capas > Calidad gráfica**.
+
+- **Alta:** para tarjetas dedicadas y chips Apple Pro, Max o Ultra.
+- **Ligera:** para equipos como un MacBook Air M1. Usa menos resolución 3D, guarda la Vía Láctea en una textura y dibuja a 60 cuadros en movimiento y 24 en reposo. Los textos siguen nítidos y el catálogo es el mismo.
+
+## Widget
+
+El botón **Widget** (tecla `W`) cambia la app por una ventana pequeña con la hora, la próxima hora dorada y el cielo de este momento. Arrástrala donde quieras: recuerda su lugar. Mientras está abierta, el motor 3D queda detenido.
+
 ## Usarla
 
 ```
@@ -22,20 +33,21 @@ npm install
 npm start
 ```
 
-Para desarrollar: `npm run dev`. Pruebas de los cálculos: `npm test`. Instalador para Windows: `npm run dist`.
+Para desarrollar: `npm run dev`. Pruebas de los cálculos: `npm test`. Instalador para Windows: `npm run dist`. Para Mac con Apple Silicon: `npm run dist:mac`, desde un Mac.
 
 | Tecla | Acción |
 |---|---|
 | Rueda, `+`, `-` | Acercar y alejar |
 | Arrastrar, flechas | Mirar alrededor |
 | `B` / `R` / `M` / `C` | Binoculares / Rastros / Mapa / Constelaciones |
+| `W` | Widget |
 | Espacio | Pausar el tiempo |
 | `Ctrl+K` | Buscar |
 | `F11` | Pantalla completa |
 
 ## Ubicación y privacidad
 
-La app lee la ubicación del servicio de Windows. Si está desactivada, empieza en la ciudad principal de tu zona horaria y puedes elegir otra. Funciona sin internet: la ubicación se guarda solo en tu equipo.
+En Windows, la app lee la ubicación del sistema. Si está desactivada, o en Mac, empieza en la ciudad principal de tu zona horaria y puedes elegir otra. Funciona sin internet: la ubicación se guarda solo en tu equipo.
 
 ## Precisión
 

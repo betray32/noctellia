@@ -30,6 +30,7 @@ export class Navigator {
   }
   /** Al soltar: si el puntero ya estaba quieto, no hay impulso. */
   release() { this.held = false; if (performance.now() - this.moved > 70) this.spin = { az: 0, alt: 0 }; }
+  get busy() { return this.held || !!this.flight || Math.abs(this.goal / state.view.fov - 1) > 1e-3 || Math.abs(this.spin.az) + Math.abs(this.spin.alt) > state.view.fov * 1e-3; }
   hold() { this.held = true; this.moved = performance.now(); this.spin = { az: 0, alt: 0 }; this.flight = null; }
   turn(az: number, alt: number) { state.view.az = (state.view.az + az + 360) % 360; state.view.alt = clamp(state.view.alt + alt, -90, 90); }
   zoom(factor: number, at?: { x: number; y: number }) { if (at) this.flight = null; this.goal = clamp(this.goal * factor, MIN_FOV, MAX_FOV); this.anchor = this.follow ? null : at ?? null; if (this.flight) this.flight.fov = this.goal; }

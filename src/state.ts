@@ -17,14 +17,16 @@ export const state = {
   trails: false,
   binoculars: false,
   red: false,
+  /** auto elige según la tarjeta de video y baja sola si faltan cuadros. */ quality: 'auto' as 'auto' | 'high' | 'lite',
+  /** Calidad en uso, ya resuelta. */ lite: false,
   selected: null as string | null,
   highlight: null as string | null,
 };
 
 const KEY = 'noctellia';
 export function save() {
-  const { place, layers, bortle } = state;
-  localStorage.setItem(KEY, JSON.stringify({ place, layers, bortle }));
+  const { place, layers, bortle, quality } = state;
+  localStorage.setItem(KEY, JSON.stringify({ place, layers, bortle, quality }));
 }
 export function restore(): boolean {
   try {
@@ -32,7 +34,7 @@ export function restore(): boolean {
     if (!s?.place?.tz || !Number.isFinite(s.place.lat)) return false;
     state.place = s.place;
     Object.assign(state.layers, s.layers);
-    state.bortle = s.bortle ?? 2;
-    return true;
+    state.bortle = s.bortle ?? 2; state.quality = s.quality ?? 'auto';
+    return !s.place.guess;
   } catch { return false; }
 }

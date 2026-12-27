@@ -151,6 +151,7 @@ export class SunView {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 13, 8), new THREE.MeshBasicMaterial({ color: '#a98ae0' })); this.axis.add(rod); globe.add(this.axis);
   }
 
+  applyQuality() { const s = this.light.shadow, size = state.lite ? 1536 : 4096; if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; } }
   private buildPath() {
     const { place, time } = state, { y } = localDate(time, place.tz), [start, end] = dayBounds(time, place.tz);
     const key = `${place.lat},${place.lon},${start}`;

@@ -40,6 +40,10 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .options li { padding: 7px 11px; border-radius: 11px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; } .options li span { color: var(--soft); font-size: 13.5px; text-align: right; }
 .options li[aria-selected='true'], .options li:hover { background: var(--fur-3); } .options .none { cursor: default; background: none !important; color: var(--soft); display: block; }
 
+html.mac #top { padding-left: 98px; } html.mac #search { margin-right: 0; }
+#mini { background: var(--fur); border: var(--outline); box-shadow: var(--ring); padding: 0 13px 0 10px; }
+@media (max-width: 1240px) { #mini span { display: none; } #mini { padding: 0 9px; } }
+
 /* Ficha del astro */
 #card { position: absolute; right: 24px; top: 88px; width: 330px; max-height: calc(100vh - 290px); overflow: auto; padding: 18px 20px 20px; user-select: text; }
 #card h2 { font: 400 29px/1.1 var(--display); color: var(--cream); padding-right: 34px; text-wrap: balance; }
@@ -68,7 +72,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin-top: 
 #time { position: absolute; left: 24px; right: 24px; bottom: 20px; height: 118px; padding: 13px 16px; display: grid; grid-template-columns: auto 1fr; gap: 20px; }
 .clock { display: grid; grid-template-rows: 1fr auto; } .clock .now { font: 400 45px/1 var(--display); color: var(--cream); font-variant-numeric: tabular-nums; min-width: 134px; } .clock .ctl { display: flex; align-items: center; gap: 4px; }
 .clock .btn { min-height: 32px; padding: 0 11px; border-radius: 10px; } .clock .btn.icon { width: 32px; padding: 0; } .date { position: relative; } .date input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; }
-select.btn { border: 0; }
+select.btn { border: 0; } .pick { margin-top: 10px; cursor: default; } .pick select { min-height: 34px; }
 #ribbon { width: 100%; height: 100%; display: block; border-radius: 12px; cursor: ew-resize; touch-action: none; } .rib { min-width: 0; height: 88px; }
 
 /* Noctellia */
@@ -90,6 +94,6 @@ dialog { margin: auto; color: var(--text); width: 440px; padding: 22px 24px 24px
 #splash { position: absolute; inset: 0; z-index: 10; background: var(--ink); display: grid; place-content: center; justify-items: center; gap: 14px; font: 400 21px/1 var(--display); color: var(--cream); transition: opacity 0.9s; } #splash img { width: 210px; filter: drop-shadow(0 0 1px var(--ear)); } #splash.done { opacity: 0; pointer-events: none; }
 ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--fur-3); border-radius: 5px; border: 2px solid var(--fur); } ::-webkit-scrollbar-track { background: none; }
 @media (max-width: 1320px) { #tools .btn:not(.icon) span { display: none; } #search { width: 220px; } #bubble { width: 320px; } #fox { width: 116px; } }
-@media (max-height: 820px) { #sun { padding: 14px 18px; } #sun .next { font-size: 21px; } .phases { margin-top: 8px; } .phases button { padding-block: 1px; } #year { height: 72px; } .cap { margin-top: 8px; } }
+@media (max-height: 920px) { #sun { padding: 14px 18px; } #sun .next { font-size: 21px; } .phases { margin-top: 8px; } .phases button { padding-block: 1px; } #year { height: 72px; } .cap { margin-top: 8px; } }
 @media (max-width: 1100px) { #search { width: 170px; } #place span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

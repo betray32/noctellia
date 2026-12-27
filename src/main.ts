@@ -1,6 +1,7 @@
 import '@fontsource/caprasimo/400.css';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
+if (window.noctellia?.platform === 'darwin') document.documentElement.classList.add('mac');
 import * as THREE from 'three';
 import { DEG, clamp, dot, fromAltAz, table, type Vec3 } from './astro.ts';
 import { Engine } from './engine.ts';
@@ -18,20 +19,27 @@ const stage = document.querySelector<HTMLElement>('#stage')!, canvas = document.
 const engine = new Engine(canvas), loader = new THREE.TextureLoader();
 const texture = async (name: string, set: Partial<THREE.Texture> = {}) => { const t = await loader.loadAsync(`./img/${name}`); t.anisotropy = 8; Object.assign(t, set); return t; };
 
+const known = restore(); state.lite = state.quality === 'lite' || (state.quality === 'auto' && !engine.powerful);
+const restoredLite = state.lite;
 const [catalog, milky, moon, fox, day, night, water] = await Promise.all([
-  loadCatalog(), texture('milkyway.png', { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter }), texture('moon.jpg', { wrapS: THREE.RepeatWrapping }), texture('fox.webp', { colorSpace: THREE.SRGBColorSpace }),
+  loadCatalog(), texture('milkyway.png', { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter }), texture(restoredLite ? 'moon-lite.jpg' : 'moon.jpg', { wrapS: THREE.RepeatWrapping }), texture('fox.webp', { colorSpace: THREE.SRGBColorSpace }),
   texture('earth-day.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-night.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-water.png', { wrapS: THREE.RepeatWrapping }), document.fonts.load('16px Caprasimo'), document.fonts.load("600 14px 'Atkinson Hyperlegible Next Variable'"),
 ]);
-const known = restore();
 if (!known) {
   // Primer inicio: la ciudad más poblada de la zona horaria del equipo.
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, city = catalog.cities.find((c) => c[5] === tz); if (city) state.place = UI.fromCity(city);
+  state.place = { ...state.place, guess: true }; save(); // el widget lee el mismo lugar
 }
 const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, fox, day, night, water }), nav = new Navigator(sky), things = new Objects(catalog, sky);
-let beforeBino = 78, hidGround = false;
+let slow = 0, beforeBino = 78, hidGround = false;
 const showGround = () => { if (hidGround) { hidGround = false; state.layers.ground = true; ui.syncToggles(); } };
 
+/** Aplica la calidad elegida sin reiniciar. */
+function applyQuality(lite = state.quality === 'lite' || (state.quality === 'auto' && !engine.powerful)) {
+  state.lite = lite; engine.applyQuality(); sky.applyQuality(); sun.applyQuality(); resize();
+}
 const actions: Actions = {
+  quality(q) { state.quality = q; slow = 0; applyQuality(); save(); ui.syncToggles(); },
   goTo(id, fov) {
     const t = things.get(id); if (!t) return;
     if (W < 1500) ui.collapse();
@@ -57,7 +65,7 @@ ui.refreshDay();
 state.view.az = state.place.lat < 0 ? 180 : 0;
 
 // Si Windows permite la ubicación, se usa sin preguntar de nuevo; si no, queda la última o la de la zona horaria.
-if (!known || state.place.gps) window.noctellia?.readLocation().then((r) => { if (r.lat !== undefined && r.lon !== undefined) actions.setPlace(ui.placeAt(r.lat, r.lon, true)); });
+if (window.noctellia?.platform === 'win32' && (!known || state.place.gps)) window.noctellia?.readLocation().then((r) => { if (r.lat !== undefined && r.lon !== undefined) actions.setPlace(ui.placeAt(r.lat, r.lon, true)); });
 
 // ---------- Puntero y teclado ----------
 let W = 1, H = 1, explored = false, down: { x: number; y: number; moved: boolean } | null = null, hover = { x: -1, y: -1, dirty: false };
@@ -79,7 +87,7 @@ addEventListener('keydown', (e) => {
   if ((e.target as Element).closest('input, select, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
   const inButton = !!(e.target as Element).closest('button'), s = state.view.fov * 0.07;
   const keys: Record<string, () => void> = {
-    '/': () => ui.focusSearch(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
+    '/': () => ui.focusSearch(), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
     arrowleft: () => { nav.follow = null; nav.turn(-s, 0); }, arrowright: () => { nav.follow = null; nav.turn(s, 0); }, arrowup: () => { nav.follow = null; nav.turn(0, s); }, arrowdown: () => { nav.follow = null; nav.turn(0, -s); }, escape: () => actions.select(null), c: () => { state.layers.figures = !state.layers.figures; ui.syncToggles(); save(); },
   };
   if (e.key === ' ' && !inButton) { e.preventDefault(); ui.togglePlay(); return; }
@@ -117,11 +125,17 @@ function skyLabels(): Label[] {
 }
 
 // ---------- Bucle ----------
-function resize() { W = innerWidth; H = innerHeight; engine.resize(W, H); overlay.width = Math.round(W * engine.dpr); overlay.height = Math.round(H * engine.dpr); nav.size = { w: W, h: H }; }
-addEventListener('resize', resize); resize();
-let last = performance.now();
+let sharp = 1;
+function resize() { W = innerWidth; H = innerHeight; engine.resize(W, H); sharp = Math.min(devicePixelRatio, 2); overlay.width = Math.round(W * sharp); overlay.height = Math.round(H * sharp); nav.size = { w: W, h: H }; }
+addEventListener('resize', resize); applyQuality(); ui.syncToggles();
+let last = performance.now(), touched = 0;
+for (const t of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'click']) addEventListener(t, () => { touched = performance.now(); }, { passive: true, capture: true });
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  // En ligera se dibuja a 60 cuadros mientras algo se mueve y a 24 en reposo, para cuidar batería y temperatura.
+  const active = nav.busy || (state.playing && state.rate > 1) || now - touched < 1200;
+  if (state.lite && now - last < (active ? 1000 / 60 : 1000 / 24) - 3) return;
+  const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+  if (state.quality === 'auto' && !state.lite && document.hasFocus() && now > 6000 && gap < 400) { slow = Math.max(0, slow + (gap > 26 ? 1 : -1)); if (slow > 120) { applyQuality(true); ui.syncToggles(); } }
   if (state.live) state.time = Date.now(); else if (state.playing) state.time += dt * state.rate * 1000;
   sky.updateTime(now); nav.update(dt);
   const isSky = state.mode === 'sky', nightness = table([[-12, 1], [-2, 0.55], [8, 0.18]], sky.sunAlt);
@@ -130,7 +144,7 @@ function frame(now: number) {
   engine.present(now);
   let cursor = null;
   if (isSky && state.selected && !state.selected.startsWith('con:')) { const t = things.get(state.selected), p = t && sky.project(things.world(t), W, H); if (p && t) { const b = sky.bodies.get(t.id.slice(5)), r = b ? b.radius * sky.pixelsPerRadian / engine.dpr : 0; if (r < H * 0.2) cursor = { x: p[0], y: p[1], r: Math.max(12, r * (t.id === 'body:Saturn' ? 2.4 : 1) + 8) }; } }
-  drawLabels(ctx, isSky ? skyLabels() : sun.labels(W, H), W, H, engine.dpr, cursor, now, sky.sunAlt > -5 && !(state.mode === 'sun' && state.sunView === 'earth'));
+  drawLabels(ctx, isSky ? skyLabels() : sun.labels(W, H), W, H, sharp, cursor, now, sky.sunAlt > -5 && !(state.mode === 'sun' && state.sunView === 'earth'));
   if (hover.dirty && !down) { hover.dirty = false; stage.classList.toggle('over', isSky && hover.x >= 0 && !!pick(hover.x, hover.y)); }
   ui.update(now);
 }

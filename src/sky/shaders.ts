@@ -2,13 +2,11 @@ import { NOISE, PROJECTION, RIDGES, SKY_LUT } from './glsl.ts';
 
 export const QUAD_VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-// Fondo: atmósfera, Vía Láctea y resplandor urbano.
-export const BACKDROP_FRAG = /* glsl */ `
-varying vec2 vUv;
-${PROJECTION}${NOISE}${SKY_LUT}
-uniform mat3 uEqj;            // J2000 a mundo
-uniform sampler2D uMilky;
-uniform float uMilkyPower, uExposure, uAir, uCity, uBelow;
+const MILKY = /* glsl */ `
+#ifdef LITE
+uniform sampler2D uBaked;
+vec3 milky(vec3 e) { return textureLod(uBaked, vec2(atan(e.y, e.x) / 6.28318530718 + 0.5, asin(clamp(e.z, -1.0, 1.0)) / PI + 0.5), 0.0).rgb; }
+#else
 const vec3 GC = vec3(-0.0548755, -0.8734371, -0.4838350);
 const vec3 GP = vec3(-0.8676661, -0.1980764, 0.4559838);
 vec3 milky(vec3 e) {
@@ -32,7 +30,24 @@ vec3 milky(vec3 e) {
   float h2 = smoothstep(0.62, 0.80, fbm(e * 21.0 + 4.0, 4)) * map;
   return tint * glow * glow * 1.7 + vec3(1.0, 0.22, 0.42) * h2 * 0.5;
 }
-void main() {
+#endif
+`;
+// Guarda la Vía Láctea procedural en una textura para no recalcular el ruido en cada cuadro.
+export const BAKE_FRAG = /* glsl */ `
+varying vec2 vUv; const float PI = 3.14159265359;
+uniform sampler2D uMilky;
+${NOISE}${MILKY}
+void main() { float ra = (vUv.x - 0.5) * 2.0 * PI, dec = (vUv.y - 0.5) * PI; gl_FragColor = vec4(milky(vec3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec))), 1.0); }
+`;
+
+// Fondo: atmósfera, Vía Láctea y resplandor urbano.
+export const BACKDROP_FRAG = /* glsl */ `
+varying vec2 vUv;
+${PROJECTION}${NOISE}${SKY_LUT}
+uniform mat3 uEqj;            // J2000 a mundo
+uniform sampler2D uMilky;
+uniform float uMilkyPower, uExposure, uAir, uCity, uBelow;
+${MILKY}void main() {
   vec3 w = unproject(vUv * 2.0 - 1.0);
   bool under = w.y < 0.0 && uBelow > 0.5;
   vec3 col = skyAt(vec3(w.x, max(abs(w.y), uBelow > 0.5 ? 0.06 : 0.012), w.z)) * uExposure * uAir * (under ? mix(1.0, 0.30, smoothstep(0.0, 0.55, -w.y)) : 1.0);
@@ -98,19 +113,19 @@ void main() {
 export const LINE_VERT = /* glsl */ `
 ${PROJECTION}
 attribute vec3 a, b; attribute vec4 tint; attribute float key;
-uniform mat3 uFrame; uniform vec2 uPx; uniform float uWidth, uAir, uFocus, uFade;
+uniform mat3 uFrame; uniform vec2 uPx; uniform float uWidth, uAir, uFocus, uFade, uThin;
 varying vec4 vTint; varying float vSide;
 void main() {
   vec3 wa = uFrame * a, wb = uFrame * b;
   if (uAir > 0.5) { wa = refractAir(wa); wb = refractAir(wb); }
   vec4 pa = project(wa), pb = project(wb);
-  vTint = tint; vTint.a *= uFade;
+  vTint = tint; vTint.a *= uFade * uThin;
   float focused = step(0.5, uFocus) * step(abs(key - uFocus), 0.5);
   if (uFocus > 0.5) vTint.a *= mix(0.45, 2.4, focused);
   if (pa.x > 8.0 || pb.x > 8.0) { gl_Position = vec4(9.0, 9.0, 9.0, 1.0); return; }
   vec2 dir = (pb.xy - pa.xy) * uPx; float len = length(dir); dir = len > 1e-4 ? dir / len : vec2(1.0, 0.0);
   vec2 n = vec2(-dir.y, dir.x); vSide = position.y;
-  float wide = uWidth * (1.0 + focused) + 1.5;
+  float wide = (uWidth * (1.0 + focused) + 1.5) * uThin;
   gl_Position = vec4(mix(pa.xy, pb.xy, position.x) + n * position.y * wide / uPx, 0.0, 1.0);
 }
 `;
@@ -236,6 +251,13 @@ void main() {
 
 // Montañas y lago. En la pasada reflejada solo dibuja montañas.
 export const GROUND_FRAG = /* glsl */ `
+#ifdef LITE
+#define DETAIL 3
+#define TAPS 2
+#else
+#define DETAIL 5
+#define TAPS 5
+#endif
 varying vec2 vUv;
 ${PROJECTION}${NOISE}${SKY_LUT}${RIDGES}
 uniform sampler2D uReflection; uniform vec3 uSun, uMoonDir; uniform vec2 uRes;
@@ -254,7 +276,7 @@ void main() {
       float h = ridge(c, i), cover = smoothstep(h + px, h - px, el);
       if (cover < 0.001) continue;
       vec3 q = vec3(c * 34.0, el * 62.0 + float(i) * 9.0);
-      float tex = fbm(q, 5), dh = (tex - fbm(q + vec3(-c.y, 0.0, c.x).xzy * 0.35 + vec3(0.0, 0.0, 0.3), 5)) * 2.6;
+      float tex = fbm(q, DETAIL), dh = (tex - fbm(q + vec3(-c.y, 0.0, c.x).xzy * 0.35 + vec3(0.0, 0.0, 0.3), DETAIL)) * 2.6;
       vec3 n = normalize(vec3(-c.x, 0.7, -c.y) + vec3(c.y, 0.0, -c.x) * (dh * 1.6 + (tex - 0.5) * 2.2));
       float snow = i < 2 ? smoothstep(0.045, 0.075, el + (tex - 0.5) * 0.05) : 0.0;
       vec3 alb = mix(mix(vec3(0.17, 0.15, 0.17), vec3(0.09, 0.11, 0.08), float(i) * 0.5), vec3(0.72, 0.75, 0.82), snow * 0.85);
@@ -271,8 +293,8 @@ void main() {
     float n1 = vnoise(vec3(q * 1.3, uTime * 0.35)) + 0.5 * vnoise(vec3(q * 3.7 + 9.0, uTime * 0.6)), n2 = vnoise(vec3(q * 1.1 + 40.0, uTime * 0.3)) + 0.5 * vnoise(vec3(q * 3.1, uTime * 0.55));
     vec2 rip = (vec2(n1, n2) - 0.75) * calm * uScale * vec2(0.012, 0.045);
     vec3 refl = vec3(0.0);
-    for (int i = 0; i < 5; i++) { vec2 o = rip * (0.5 + float(i) * 0.35); refl += texture2D(uReflection, clamp(vUv + vec2(o.x / uAspect, o.y), 0.001, 0.999)).rgb; }
-    refl /= 5.0;
+    for (int i = 0; i < TAPS; i++) { vec2 o = rip * (0.5 + float(i) * 1.4 / float(TAPS - 1)); refl += texture2D(uReflection, clamp(vUv + vec2(o.x / uAspect, o.y), 0.001, 0.999)).rgb; }
+    refl /= float(TAPS);
     float fres = 0.30 + 0.62 * pow(1.0 - clamp(-w.y, 0.0, 1.0), 4.0);
     vec3 water = refl * fres * vec3(0.86, 0.93, 1.0) + amb * vec3(0.018, 0.035, 0.05) + vec3(0.0006, 0.0008, 0.0018) * uNight;
     float a = smoothstep(px, -px, el); col = mix(col, water, a); alpha = max(alpha, a);

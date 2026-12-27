@@ -57,6 +57,13 @@ vec3 skyAt(vec3 d) {
 
 // Dispersión de Rayleigh y Mie más absorción de ozono, integradas por marcha de rayos.
 export const ATMOSPHERE_FRAG = /* glsl */ `
+#ifdef LITE
+#define STEPS 32
+#define LIGHT 8
+#else
+#define STEPS 72
+#define LIGHT 16
+#endif
 varying vec2 vUv;
 uniform vec3 uSun, uMoon;
 uniform float uSunPower, uMoonPower, uHaze; uniform vec3 uGrade;
@@ -70,8 +77,8 @@ vec2 sphere(vec3 o, vec3 d, float r) {
 vec3 density(float h) { return vec3(exp(-h / 8000.0), exp(-h / 1200.0) * uHaze, max(0.0, 1.0 - abs(h - 25000.0) / 15000.0)); }
 vec3 extinction(vec3 od) { return exp(-(BR * od.x + 4.44e-6 * od.y + BO * od.z)); }
 vec3 lightDepth(vec3 p, vec3 l) {
-  float t = sphere(p, l, R1).y, dt = t / 16.0; vec3 od = vec3(0.0);
-  for (int i = 0; i < 16; i++) od += density(max(0.0, length(p + l * (float(i) + 0.5) * dt) - R0)) * dt;
+  float t = sphere(p, l, R1).y, dt = t / float(LIGHT); vec3 od = vec3(0.0);
+  for (int i = 0; i < LIGHT; i++) od += density(max(0.0, length(p + l * (float(i) + 0.5) * dt) - R0)) * dt;
   return od;
 }
 void main() {
@@ -82,8 +89,8 @@ void main() {
   if (g.x > 0.0) t = min(t, g.x);
   vec3 sum[2]; sum[0] = vec3(0.0); sum[1] = vec3(0.0);
   vec3 od = vec3(0.0); float prev = 0.0;
-  for (int i = 0; i < 72; i++) {
-    float f = (float(i) + 1.0) / 72.0, tn = t * f * f, dt = tn - prev; vec3 p = o + d * (prev + dt * 0.5); prev = tn;
+  for (int i = 0; i < STEPS; i++) {
+    float f = (float(i) + 1.0) / float(STEPS), tn = t * f * f, dt = tn - prev; vec3 p = o + d * (prev + dt * 0.5); prev = tn;
     vec3 dn = density(max(0.0, length(p) - R0)) * dt; od += dn;
     for (int k = 0; k < 2; k++) {
       vec3 l = k == 0 ? uSun : uMoon;

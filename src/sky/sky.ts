@@ -4,7 +4,7 @@ import { BODIES, DEG, apply, bodyState, clamp, cross, dot, fromAltAz, galileanMo
 import { state } from '../state.ts';
 import { STRIDE, type Catalog } from './catalog.ts';
 import { ATMOSPHERE_FRAG } from './glsl.ts';
-import { BACKDROP_FRAG, BODY_FRAG, BODY_VERT, DEEP_FRAG, DEEP_VERT, GROUND_FRAG, LINE_FRAG, LINE_VERT, STAR_FRAG, STAR_VERT, TRAIL_FRAG } from './shaders.ts';
+import { BACKDROP_FRAG, BAKE_FRAG, BODY_FRAG, BODY_VERT, DEEP_FRAG, DEEP_VERT, GROUND_FRAG, LINE_FRAG, LINE_VERT, STAR_FRAG, STAR_VERT, TRAIL_FRAG } from './shaders.ts';
 
 export const EXPOSURE = [[-18, 650], [-12, 480], [-9, 260], [-7, 120], [-5, 42], [-3, 13], [-1, 4.6], [1, 1.7], [6, 1.1], [20, 1.0], [60, 0.9]];
 const DARKNESS = [[-18, 0], [-14, -0.5], [-10, -2], [-7, -4], [-4, -6], [0, -8.5], [6, -11]];
@@ -56,6 +56,7 @@ export class Sky {
   private lut = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, depthBuffer: false });
   private mirror = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private trail = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  private baked: THREE.WebGLRenderTarget | null = null;
   private blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   private scene = new THREE.Scene(); private lutScene = new THREE.Scene(); private trailScene = new THREE.Scene();
   private u: Uniforms; private parts!: Record<string, THREE.Object3D>;
@@ -69,7 +70,7 @@ export class Sky {
     this.lut.texture.wrapS = THREE.RepeatWrapping;
     this.blank.needsUpdate = true;
     this.u = {
-      uView: v(new THREE.Matrix3()), uScale: v(1), uAspect: v(1), uMirror: v(1), uEqj: v(new THREE.Matrix3()), uSky: v(this.lut.texture), uMilky: v(tex.milky),
+      uView: v(new THREE.Matrix3()), uScale: v(1), uAspect: v(1), uMirror: v(1), uEqj: v(new THREE.Matrix3()), uSky: v(this.lut.texture), uMilky: v(tex.milky), uBaked: v(null), uThin: v(1),
       uMilkyPower: v(1), uExposure: v(1), uAir: v(1), uCity: v(0), uBelow: v(0), uLimit: v(6), uTime: v(0), uDpr: v(1), uTwinkle: v(1), uGain: v(1), uTrail: v(0),
       uSun: v(new THREE.Vector3()), uMoon: v(new THREE.Vector3()), uMoonDir: v(new THREE.Vector3()), uSunPower: v(20), uMoonPower: v(0), uHaze: v(1), uRes: v(new THREE.Vector2()),
       uPx: v(new THREE.Vector2()), uReflection: v(this.blank), uSunLight: v(1), uMoonLight: v(0), uNight: v(1), uOpacity: v(1), uSunTint: v(new THREE.Vector3(1, 1, 1)),
@@ -79,6 +80,17 @@ export class Sky {
     this.build();
   }
 
+  applyQuality() {
+    const { lite } = state, r = this.engine.renderer;
+    // Con menos píxeles un mismo trazo se ve más grueso: se afina para igualar ambas calidades.
+    this.u.uThin.value = lite ? 0.75 : 1;
+    if (lite && !this.baked) {
+      this.baked = new THREE.WebGLRenderTarget(3072, 1536, { type: THREE.HalfFloatType, depthBuffer: false }); this.baked.texture.wrapS = THREE.RepeatWrapping;
+      const s = new THREE.Scene(); s.add(quad(BAKE_FRAG, this.u)); r.setRenderTarget(this.baked); r.render(s, flatCamera); this.u.uBaked.value = this.baked.texture;
+    }
+    this.lut.setSize(lite ? 256 : 512, lite ? 128 : 256); this.lutKey = '';
+    for (const o of [this.parts.backdrop, this.parts.ground, this.lutScene.children[0]] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) { o.material.defines = lite ? { LITE: 1 } : {}; o.material.needsUpdate = true; }
+  }
   private build() {
     const { u, scene, catalog } = this;
     const p: Record<string, THREE.Object3D> = this.parts = {};
@@ -267,7 +279,7 @@ export class Sky {
     } else this.trailKey = '';
 
     if (layers.ground && view.alt - view.fov * 0.9 < 4) {
-      const mw = w >> 1, mh = h >> 1;
+      const k = state.lite ? 0.4 : 0.5, mw = Math.round(w * k), mh = Math.round(h * k);
       if (this.mirror.width !== mw || this.mirror.height !== mh) this.mirror.setSize(mw, mh);
       const trail = parts.trail.visible; parts.trail.visible = false; parts.stars.visible = parts.wander.visible = true;
       u.uMirror.value = -1; u.uReflection.value = this.blank; u.uDpr.value = this.starScale * 0.62;

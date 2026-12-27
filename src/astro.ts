@@ -3,7 +3,7 @@
 import * as A from 'astronomy-engine';
 
 export type Vec3 = [number, number, number];
-export interface Place { name: string; detail: string; lat: number; lon: number; tz: string; gps?: boolean }
+export interface Place { name: string; detail: string; lat: number; lon: number; tz: string; gps?: boolean; /** Deducida de la zona horaria: se vuelve a calcular en cada inicio. */ guess?: boolean }
 
 export const DEG = Math.PI / 180;
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -60,3 +60,12 @@ test('fases y lunas', () => {
   const j = bodyState('Jupiter', Date.UTC(2026, 0, 10), SCL);
   for (const g of galileanMoons(Date.UTC(2026, 0, 10), j)) assert.ok(Math.acos(dot(g.dir, j.dir)) < 0.2 * Math.PI / 180);
 });
+
+test('la cuenta de la hora dorada distingue antes, durante y después', async () => {
+  const { goldenStatus } = await import('../src/sun/next.ts');
+  const place = { name: 'Santiago', lat: -33.45, lon: -70.67, tz: 'America/Santiago' } as Parameters<typeof goldenStatus>[1];
+  const day = sunDay(Date.UTC(2026, 11, 27, 18), place), start = day.evening.golden!;
+  assert.match(goldenStatus(start - 3600000, place, day).title, /^Hora dorada en 1 h 0 min$/);
+  assert.equal(goldenStatus(start + 60000, place, day).golden, true);
+  assert.match(goldenStatus(day.set! + 2 * 3600000, place, day).title, /^Hora dorada en \d+ h/);
+});

@@ -1,16 +1,16 @@
-import { altAz, apply, bodyState, clamp, compass, dayBounds, localDate, localToUtc, moonAge, moonPhaseName, phaseOf, riseSet, skyMatrix, sunAltAz, sunDay, toAltAz, type Phase, type Place, type SunDay } from '../astro.ts';
+import { altAz, apply, bodyState, clamp, compass, dayBounds, localDate, localToUtc, moonAge, moonPhaseName, riseSet, skyMatrix, sunAltAz, sunDay, toAltAz, type Phase, type Place, type SunDay } from '../astro.ts';
 import { BODY_TEXT, lessons, type Lesson, type Scene } from '../content.ts';
 import type { Objects, Thing } from '../objects.ts';
 import { plain } from '../objects.ts';
 import type { City } from '../sky/catalog.ts';
 import { save, state, type Layers } from '../state.ts';
 import { PHASE_COLOR, PHASE_NAME, skyCss, skyRgb } from '../sun/palette.ts';
+import { goldenStatus, hourMinute, span } from '../sun/next.ts';
 import { icons } from './icons.ts';
 
-declare global { interface Window { noctellia?: { readLocation(): Promise<{ lat?: number; lon?: number; accuracy?: number; error?: string }>; openLocationSettings(): Promise<void> } } }
 export interface Actions {
   goTo(id: string, fov?: number): void; look(alt: number, az: number, fov: number): void; zoom(f: number): void; setTime(ms: number): void; now(): void;
-  setPlace(p: Place): void; setMode(m: 'sky' | 'sun'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; select(id: string | null): void;
+  setPlace(p: Place): void; setMode(m: 'sky' | 'sun'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; select(id: string | null): void; quality(q: 'auto' | 'high' | 'lite'): void;
 }
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -26,7 +26,7 @@ export class UI {
   constructor(things: Objects, cities: City[], act: Actions) {
     this.things = things; this.act = act; this.cities = cities;
     $('#ui').innerHTML = `
-      <header id="top"><h1 class="word">Noctellia</h1><button id="place" class="btn">${icons.pin}<span></span></button>
+      <header id="top"><h1 class="word">Noctellia</h1><button id="place" class="btn">${icons.pin}<span></span></button><button id="mini" class="btn" title="Dejar un widget flotante en el escritorio (W)">${icons.widget}<span>Widget</span></button>
         <div class="switch panel" role="group" aria-label="Modo"><button data-mode="sky">Cielo</button><button data-mode="sun">Sol</button></div>
         <div id="search" role="search"><label class="panel">${icons.search}<input type="text" placeholder="Buscar en el cielo" aria-label="Buscar estrellas, planetas y constelaciones" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false"></label><ul id="found" class="options panel" role="listbox" hidden></ul></div></header>
       <aside id="sun" class="panel" aria-label="El Sol hoy" hidden></aside>
@@ -40,7 +40,8 @@ export class UI {
         <button class="btn icon" id="out" aria-label="Alejar" title="Alejar (−)">${icons.minus}</button><span class="fov" title="Ancho de lo que ves"></span><button class="btn icon" id="in" aria-label="Acercar" title="Acercar (+)">${icons.plus}</button></div>
       <div id="layers" class="panel" hidden>${LAYERS.map(([k, t]) => `<label class="toggle">${t}<input type="checkbox" data-layer="${k}"></label>`).join('')}
         <label class="toggle">Luz roja para salir a observar<input type="checkbox" id="red"></label>
-        <label class="slide">Luz de ciudad <output></output><input type="range" id="bortle" min="1" max="9" step="1"></label></div>
+        <label class="slide">Luz de ciudad <output></output><input type="range" id="bortle" min="1" max="9" step="1"></label>
+        <label class="toggle pick">Calidad gráfica<select id="quality" class="btn"><option value="auto"></option><option value="high">Alta</option><option value="lite">Ligera</option></select></label></div>
       <div id="sunview" class="switch panel" role="group" aria-label="Vista del Sol" hidden><button data-view="dome">Tu horizonte</button><button data-view="earth">La Tierra</button></div>
       <section id="time" class="panel" aria-label="Fecha y hora"><div class="clock"><div class="now"></div><div class="ctl">
           <button class="btn icon" id="prev" aria-label="Día anterior">${icons.prev}</button><button class="btn date" id="date"><span></span><input type="date" tabindex="-1" aria-hidden="true"></button><button class="btn icon" id="next" aria-label="Día siguiente">${icons.next}</button>
@@ -51,8 +52,7 @@ export class UI {
   }
 
   // ---------- Formato ----------
-  hm(ms: number | null) { return ms === null ? 'No ocurre' : new Intl.DateTimeFormat('es-CL', { timeZone: state.place.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms); }
-  private span(ms: number) { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
+  hm(ms: number | null) { return hourMinute(ms, state.place.tz); }
 
   // ---------- Eventos ----------
   private wire() {
@@ -72,6 +72,7 @@ export class UI {
     document.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((i) => (i.onchange = () => { state.layers[i.dataset.layer as keyof Layers] = i.checked; if (!this.lesson) save(); }));
     $<HTMLInputElement>('#red').onchange = (e) => { state.red = (e.target as HTMLInputElement).checked; document.documentElement.classList.toggle('red', state.red); };
     $<HTMLInputElement>('#bortle').oninput = (e) => { state.bortle = +(e.target as HTMLInputElement).value; if (!this.lesson) save(); this.syncToggles(); };
+    $<HTMLSelectElement>('#quality').onchange = (e) => a.quality((e.target as HTMLSelectElement).value as 'auto');
     addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!t.closest('#layers, #layersBtn') && !$('#layers').hidden) { $('#layers').hidden = true; this.syncToggles(); } if (!t.closest('#search')) this.closeSearch(); });
 
     const rib = $<HTMLCanvasElement>('#ribbon'), scrub = (x: number) => { const b = rib.getBoundingClientRect(); a.setTime(this.day.start + clamp((x - b.left) / b.width, 0, 0.99999) * (this.day.end - this.day.start)); };
@@ -84,7 +85,7 @@ export class UI {
     const paint = () => { const r = this.things.search(input.value); list.hidden = !input.value.trim(); input.setAttribute('aria-expanded', String(!list.hidden)); sel = clamp(sel, 0, Math.max(0, r.length - 1)); list.innerHTML = r.map((x, i) => `<li role="option" id="opt${i}" data-id="${x.id}" aria-selected="${i === sel}">${esc(x.name)}<span>${esc(x.hint)}</span></li>`).join('') || '<li class="none">No encontré nada con ese nombre. Prueba con «Orión», «Júpiter» o «M42».</li>'; input.setAttribute('aria-activedescendant', r.length ? `opt${sel}` : ''); };
     input.oninput = () => { sel = 0; paint(); }; input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel += e.key === 'ArrowDown' ? 1 : -1; paint(); e.preventDefault(); } if (e.key === 'Enter') choose($('[aria-selected=true]', list)?.dataset.id); if (e.key === 'Escape') { input.value = ''; this.closeSearch(); input.blur(); } };
     list.onclick = (e) => choose((e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id);
-    on('#place', () => this.openPlace());
+    on('#place', () => this.openPlace()); on('#mini', () => window.noctellia?.openWidget()); $('#mini').hidden = !window.noctellia;
   }
   private closeSearch() { $('#found').hidden = true; $('#search input').setAttribute('aria-expanded', 'false'); }
   collapse() { if (!this.lesson && this.open) { this.open = false; this.renderGuide(); } }
@@ -101,7 +102,7 @@ export class UI {
     $<HTMLInputElement>('#bortle').value = String(state.bortle); $('#layers output').textContent = BORTLE[state.bortle];
     $('#play').innerHTML = state.playing ? icons.pause : icons.play; $('#play').setAttribute('aria-label', state.playing ? 'Pausar el tiempo' : 'Avanzar el tiempo');
     $<HTMLSelectElement>('#rate').value = String([1, 60, 600, 3600, 86164].includes(state.rate) ? state.rate : 600);
-    $('#nowBtn').hidden = state.live;
+    $('#nowBtn').hidden = state.live; $<HTMLSelectElement>('#quality').value = state.quality; $('#quality option').textContent = state.quality === 'auto' ? `Automática (${state.lite ? 'ligera' : 'alta'})` : 'Automática';
     $('#tools').hidden = !sky; $('#sun').hidden = sky; $('#sunview').hidden = sky; if (!sky) $('#layers').hidden = true;
     $('#guide').hidden = !sky && !this.lesson; $('#guide').style.left = sky ? '' : '370px'; $('#card').hidden = !sky || !state.selected;
     $('#place span').textContent = state.place.name;
@@ -222,21 +223,14 @@ export class UI {
 
   // ---------- Panel del Sol ----------
   private renderSun() {
-    const d = this.day, el = $('#sun'), t = state.time, alt = sunAltAz(t, state.place.lat, state.place.lon).alt, ph = phaseOf(alt), { morning: am, evening: pm } = d;
+    const d = this.day, el = $('#sun'), t = state.time, { morning: am, evening: pm } = d;
     const ev: [string, Phase, number | null][] = [['Hora azul', 'blue', am.blue], ['Hora dorada', 'golden', am.golden], ['Sale el Sol', 'golden', d.rise], ['Pleno día', 'day', am.end], ['Mediodía solar', 'day', d.noon], ['Hora dorada', 'golden', pm.golden], ['Se pone el Sol', 'golden', d.set], ['Hora azul', 'blue', pm.blue], ['Crepúsculo', 'twilight', pm.end], ['Noche cerrada', 'night', pm.night]];
     const list = ev.filter((e): e is [string, Phase, number] => e[2] !== null).sort((a, b) => a[2] - b[2]); let cur = -1; list.forEach((e, i) => { if (e[2] <= t) cur = i; });
-    // Qué viene: fin de la hora dorada si estamos en ella; si no, cuánto falta.
-    let next = '', sub = '';
-    const goldEnd = [am.end, pm.blue].filter((x): x is number => x !== null && x > t).sort((a, b) => a - b)[0], golds = [am.golden, pm.golden].filter((x): x is number => x !== null && x > t);
-    if (ph === 'golden' && goldEnd) { next = `Es la hora dorada. Quedan ${this.span(goldEnd - t)}`; sub = 'La luz es cálida y las sombras, largas.'; }
-    else {
-      let g = golds[0]; if (!g) { const tm = sunDay(d.end + 3600000, state.place); g = (tm.morning.golden ?? tm.evening.golden)!; }
-      next = g ? `Hora dorada en ${this.span(g - t)}` : alt > 0 ? 'El Sol no se pone hoy' : 'El Sol no sale hoy'; sub = ph === 'blue' ? 'Ahora es la hora azul.' : g ? `Empieza a las ${this.hm(g)}.` : `En ${state.place.name}, a esta altura del año.`;
-    }
+    const { title: next, sub } = goldenStatus(t, state.place, d);
     const y = sunDay(d.start - 3600000 * 12, state.place).daylight, diff = Math.round((d.daylight - y) / 1000), change = Math.abs(diff) < 5 ? 'igual que ayer' : `${Math.abs(diff) >= 60 ? `${Math.floor(Math.abs(diff) / 60)} min ` : ''}${Math.abs(diff) % 60} s ${diff > 0 ? 'más' : 'menos'} que ayer`;
     if (!el.firstChild) { el.innerHTML = `<h2 class="next"></h2><p class="sub"></p><ul class="phases"></ul><p class="cap light"></p><p class="chg"></p><p class="cap">Todo el año</p><canvas id="year" aria-label="Mapa de luz del año. Haz clic para ir a ese día y hora."></canvas><div class="months">${'EFMAMJJASOND'.split('').map((x) => `<span>${x}</span>`).join('')}</div>`; $('#year').onclick = (e) => { const b = $('#year').getBoundingClientRect(), yy = localDate(state.time, state.place.tz).y, day = Math.floor(((e.clientX - b.left) / b.width) * 365.2), h = ((e.clientY - b.top) / b.height) * 24; this.act.setTime(localToUtc(yy, 1, 1 + day, 0, state.place.tz) + h * 3600000); }; $('.phases', el).onclick = (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-t]'); if (b) this.act.setTime(+b.dataset.t!); }; }
     const set = (s: string, v: string) => { const n = $(s, el); if (n.textContent !== v) n.textContent = v; };
-    set('.next', next); set('.sub', sub); set('.light', `${this.span(d.daylight)} de luz`); set('.chg', `${change[0].toUpperCase()}${change.slice(1)}. Al mediodía el Sol llega a ${Math.round(d.noonAlt)}°.`);
+    set('.next', next); set('.sub', sub); set('.light', `${span(d.daylight)} de luz`); set('.chg', `${change[0].toUpperCase()}${change.slice(1)}. Al mediodía el Sol llega a ${Math.round(d.noonAlt)}°.`);
     const ul = $('.phases', el), k = [d.start, state.place.lat, state.place.lon, cur].join(); if (ul.dataset.k !== k) { ul.dataset.k = k; ul.innerHTML = list.map(([n, c, ms], i) => `<li><button data-t="${ms}" class="${i === cur ? 'on' : i < cur ? 'past' : ''}" title="${PHASE_NAME[c]}"><i style="background:${PHASE_COLOR[c]}"></i>${n}<b>${this.hm(ms)}</b></button></li>`).join(''); }
     this.drawYear();
   }
@@ -255,9 +249,11 @@ export class UI {
   nearest(lat: number, lon: number) { let best = this.cities[0], bd = Infinity; const k = Math.cos((lat * Math.PI) / 180); for (const c of this.cities) { const dl = Math.abs(c[4] - lon), d = (c[3] - lat) ** 2 + (Math.min(dl, 360 - dl) * k) ** 2; if (d < bd) { bd = d; best = c; } } return { city: best, far: Math.sqrt(bd) > 0.7 }; }
   placeAt(lat: number, lon: number, gps = false): Place { const { city, far } = this.nearest(lat, lon); return { name: far ? `${num(Math.abs(lat), 2)}° ${lat < 0 ? 'S' : 'N'}, ${num(Math.abs(lon), 2)}° ${lon < 0 ? 'O' : 'E'}` : city[0], detail: city[2], lat, lon, tz: city[5], gps }; }
   static fromCity = (c: City): Place => ({ name: c[0], detail: [c[1], c[2]].filter(Boolean).join(', '), lat: c[3], lon: c[4], tz: c[5] });
+  /** Por ahora la lectura automática existe solo en Windows. */
+  private canLocate = window.noctellia?.platform === 'win32';
   openPlace() {
     const d = $<HTMLDialogElement>('#placebox');
-    d.innerHTML = `<button class="btn icon" style="position:absolute;right:16px;top:16px" aria-label="Cerrar" id="pclose">${icons.close}</button><h2>¿Desde dónde miras?</h2><div class="gps"><button class="btn main" id="gps">${icons.pin}Usar mi ubicación</button><p class="status" role="status" hidden></p></div><input type="text" id="city" placeholder="O escribe una ciudad" aria-label="Ciudad" autocomplete="off" spellcheck="false"><ul class="options" id="cities"></ul><form class="coords"><label>Latitud<input type="number" id="lat" min="-90" max="90" step="any" value="${state.place.lat.toFixed(3)}" required></label><label>Longitud<input type="number" id="lon" min="-180" max="180" step="any" value="${state.place.lon.toFixed(3)}" required></label><button class="btn">Ir</button></form>`;
+    d.innerHTML = `<button class="btn icon" style="position:absolute;right:16px;top:16px" aria-label="Cerrar" id="pclose">${icons.close}</button><h2>¿Desde dónde miras?</h2><div class="gps"${this.canLocate ? '' : ' hidden'}><button class="btn main" id="gps">${icons.pin}Usar mi ubicación</button><p class="status" role="status" hidden></p></div><input type="text" id="city" placeholder="${this.canLocate ? 'O escribe' : 'Escribe'} una ciudad" aria-label="Ciudad" autocomplete="off" spellcheck="false"><ul class="options" id="cities"></ul><form class="coords"><label>Latitud<input type="number" id="lat" min="-90" max="90" step="any" value="${state.place.lat.toFixed(3)}" required></label><label>Longitud<input type="number" id="lon" min="-180" max="180" step="any" value="${state.place.lon.toFixed(3)}" required></label><button class="btn">Ir</button></form>`;
     const go = (p: Place) => { this.act.setPlace(p); d.close(); }, city = $<HTMLInputElement>('#city'), ul = $('#cities');
     const paint = () => { const k = plain(city.value.trim()), r = (k ? this.cities.filter((c) => plain(c[0]).startsWith(k)) : this.cities.filter((c) => c[5] === state.place.tz)).slice(0, 30); ul.innerHTML = r.map((c) => `<li tabindex="0" data-i="${this.cities.indexOf(c)}">${esc(c[0])}<span>${esc([c[1], c[2]].filter(Boolean).join(', '))}</span></li>`).join('') || '<li class="none">No está en la lista. Escribe sus coordenadas abajo.</li>'; };
     city.oninput = paint; city.onkeydown = (e) => { if (e.key === 'Enter') $<HTMLElement>('li[data-i]', ul)?.click(); }; paint();
