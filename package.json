@@ -1,7 +1,7 @@
 {
   "name": "noctellia",
   "productName": "Noctellia",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "El cielo sobre ti, en 3D: cúpula celeste, hora dorada y astronomía para aprender mirando.",
   "main": "electron/main.cjs",
   "type": "module",
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "data": "node scripts/build-data.mjs",
+    "brand": "node scripts/brand.mjs",
     "check": "tsc --noEmit",
     "test": "node --test tests/",
     "build": "tsc --noEmit && vite build",
@@ -18,7 +19,7 @@
   },
   "devDependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
-    "@fontsource/caprasimo": "^6.0.0",
+    "@fontsource/marcellus": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "astronomy-engine": "^2.1.19",

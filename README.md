@@ -1,4 +1,6 @@
-# Noctellia
+<p align="center"><img src="assets/noctellia.png" width="200" alt="Logo de Noctellia: una luna creciente dorada rodeada por una órbita lila, con una estrella de cuatro puntas" /></p>
+
+<h1 align="center">Noctellia</h1>
 
 El cielo sobre ti, en 3D. Una app de escritorio para mirar la cúpula celeste desde tu ubicación, seguir la hora dorada y aprender astronomía.
 
@@ -57,6 +59,19 @@ Para desarrollar: `npm run dev`. Pruebas de los cálculos: `npm test`. Instalado
 | `Ctrl+K` | Buscar |
 | `F11` | Pantalla completa |
 
+## Identidad visual
+
+La luna creciente, la órbita y la estrella resumen la app: mirar el cielo, seguir su movimiento y aprender. El original está en `assets/noctellia.png`; `npm run brand` genera desde ahí el logo sin fondo y los iconos.
+
+| Color | Uso |
+|---|---|
+| `#0A0130` Noche | Fondo |
+| `#FDD782` Luna | Acentos y acciones |
+| `#967FCA` Órbita | Líneas y bordes |
+| `#BBA6E9` Estrella | Detalles |
+
+Los títulos usan Marcellus y los textos, Atkinson Hyperlegible Next.
+
 ## Ubicación y privacidad
 
 En Windows, la app lee la ubicación del sistema. Si está desactivada, o en Mac, empieza en la ciudad principal de tu zona horaria y puedes elegir otra. Funciona sin internet: la ubicación se guarda solo en tu equipo.
@@ -69,4 +84,4 @@ La superficie de los planetas y el aspecto de las nebulosas son ilustraciones ge
 
 ## Créditos
 
-Catálogos de [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD-3-Clause), ciudades de [city-timezones](https://github.com/kevinroberts/city-timezones) (MIT), texturas distribuidas con [three-globe](https://github.com/vasturiano/three-globe) y [globe.gl](https://github.com/vasturiano/globe.gl) (MIT), tipografías Caprasimo y Atkinson Hyperlegible Next (OFL).
+Catálogos de [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD-3-Clause), ciudades de [city-timezones](https://github.com/kevinroberts/city-timezones) (MIT), texturas distribuidas con [three-globe](https://github.com/vasturiano/three-globe) y [globe.gl](https://github.com/vasturiano/globe.gl) (MIT), tipografías Marcellus y Atkinson Hyperlegible Next (OFL).

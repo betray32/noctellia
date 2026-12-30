@@ -103,7 +103,7 @@ void main() {
   float px = r * vSize * 0.5, edge = 1.0 - smoothstep(0.55, 1.0, r);
   float core = exp(-px * px / (0.85 + vSize * vSize * 0.0042));
   float halo = 0.10 * exp(-px / (vSize * 0.11)) * smoothstep(6.0, 16.0, vSize);
-  // Destello de cuatro puntas, como los del pelaje de Noctellia, solo en las más brillantes.
+  // Destello de cuatro puntas, como la estrella del logo, solo en las más brillantes.
   float spike = smoothstep(16.0, 34.0, vSize) * 0.22 * (exp(-abs(p.x) * vSize * 0.9) * exp(-abs(p.y) * 5.0) + exp(-abs(p.y) * vSize * 0.9) * exp(-abs(p.x) * 5.0));
   vec3 c = mix(vColor, vec3(1.0), core * 0.45);
   gl_FragColor = vec4((c * core * 1.5 + vColor * (halo + spike) * edge) * vPower, 1.0);

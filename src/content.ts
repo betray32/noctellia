@@ -79,7 +79,7 @@ export const CON_TEXT: Record<string, string> = {
   Cnc: 'Tenue, pero con un premio: el cúmulo del Pesebre, una mancha visible a simple vista en cielos oscuros.',
   Lib: 'La única del zodiaco que representa un objeto. Antes sus estrellas eran las pinzas del Escorpión.',
   Cap: 'Mitad cabra, mitad pez. Forma un triángulo tenue y es una de las constelaciones más antiguas.',
-  Vul: 'El zorro del cielo, y la favorita de Noctellia. Es tenue, pero aquí se descubrió el primer púlsar en 1967.',
+  Vul: 'Una constelación tenue entre el Cisne y la Flecha. Aquí se descubrió el primer púlsar en 1967.',
   TrA: 'Tres estrellas que forman un triángulo casi equilátero, fácil de encontrar cerca de Alfa Centauri.',
   Her: 'El héroe arrodillado. En su costado está el Gran Cúmulo, con cientos de miles de estrellas.',
 };

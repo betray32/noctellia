@@ -30,6 +30,19 @@ function height(x: number, z: number) {
   return 0.22 + hills * smooth(0.6, 2.4, r) * smooth(LAND, 7.6, r) + range * peaks * peaks * 3.6 - lake * 1.25 + knoll;
 }
 
+/** Un telescopio en el centro de la isla: da escala y su sombra muestra hacia dónde cae la luz. */
+function telescope(): THREE.Group {
+  const g = new THREE.Group(), up = new THREE.Vector3(0, 1, 0), paint = (color: string, metalness = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness, emissive: color, emissiveIntensity: 0.1 });
+  const gold = paint('#fdd782', 0.35), lilac = paint('#967fca'), pale = paint('#bba6e9');
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, a.distanceTo(b), 20), mat); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize()); m.castShadow = true; g.add(m);
+  };
+  const head = new THREE.Vector3(0, 1.15, 0), aim = new THREE.Vector3(0.62, 0.72, 0.3).normalize(), along = (d: number) => head.clone().addScaledVector(aim, d);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.4; rod(new THREE.Vector3(Math.cos(a) * 0.55, -0.12, Math.sin(a) * 0.55), head, 0.035, 0.05, lilac); }
+  rod(along(-0.62), along(0.75), 0.13, 0.17, gold); rod(along(0.72), along(0.95), 0.21, 0.21, pale); rod(along(-0.85), along(-0.6), 0.07, 0.07, lilac);
+  return g;
+}
+
 function island(): THREE.Group {
   const g = new THREE.Group(), rings = 150, segs = 300, pos: number[] = [], col: number[] = [], idx: number[] = [];
   const grass = new THREE.Color('#55724d'), dry = new THREE.Color('#8c8450'), rock = new THREE.Color('#6d6277'), snow = new THREE.Color('#eceaf7'), sand = new THREE.Color('#a8946c'), c = new THREE.Color();
@@ -103,11 +116,11 @@ export class SunView {
   private dome = new THREE.Scene(); private globe = new THREE.Scene();
   private path = new THREE.Group(); private pathKey = ''; private bandKey = '';
   private sunOrb: THREE.Mesh; private moonOrb: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>; private light = new THREE.DirectionalLight(0xffffff, 3); private hemi = new THREE.HemisphereLight(0xffffff, 0x2a2350, 1);
-  private fox: THREE.Mesh; private altArc: THREE.Line; private earthU: Record<string, THREE.IUniform>; private pin = new THREE.Group(); private axis = new THREE.Group();
+  private altArc: THREE.Line; private earthU: Record<string, THREE.IUniform>; private pin = new THREE.Group(); private axis = new THREE.Group();
   private hours: { ms: number; pos: Vec3; text: string }[] = []; private solstices: { pos: Vec3; text: string }[] = [];
   private poses = { dome: new THREE.Vector3(0, 0, 0), earth: new THREE.Vector3(0, 0, 0) }; private current = '' as string;
 
-  constructor(engine: Engine, sky: Sky, canvas: HTMLElement, tex: Record<'moon' | 'fox' | 'day' | 'night' | 'water', THREE.Texture>) {
+  constructor(engine: Engine, sky: Sky, canvas: HTMLElement, tex: Record<'moon' | 'day' | 'night' | 'water', THREE.Texture>) {
     this.engine = engine; this.sky = sky;
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.06, enablePan: false, enabled: false, rotateSpeed: 0.55 });
@@ -117,8 +130,7 @@ export class SunView {
     const s = this.light.shadow; s.mapSize.set(4096, 4096); s.bias = -0.0004; s.normalBias = 0.03; s.radius = 2.5;
     Object.assign(s.camera, { left: -10.5, right: 10.5, top: 10.5, bottom: -10.5, near: 1, far: 60 }); s.camera.updateProjectionMatrix(); this.light.castShadow = true;
 
-    this.fox = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.17), new THREE.MeshStandardMaterial({ map: tex.fox, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissiveMap: tex.fox, emissive: 0xffffff, emissiveIntensity: 0.12 }));
-    this.fox.position.set(0, height(0, 0) + 1.03, 0); this.fox.castShadow = true; dome.add(this.fox);
+    const scope = telescope(); scope.position.y = height(0, 0); dome.add(scope);
 
     // Cúpula: anillo del horizonte, círculos de altura y meridianos.
     const lines: number[] = [], seg = (a: Vec3, b: Vec3) => lines.push(...a.map((x) => x * R), ...b.map((x) => x * R));
@@ -136,7 +148,7 @@ export class SunView {
       vertexShader: PLAIN_VERT, uniforms: { uL: { value: new THREE.Vector3() }, uMap: { value: tex.moon }, uDim: { value: 1 } },
       fragmentShader: `varying vec3 vN, vW; uniform vec3 uL; uniform sampler2D uMap; uniform float uDim; void main() { vec3 n = normalize(vN); vec3 c = pow(textureLod(uMap, vec2(atan(n.x, n.z) / 6.2832 + 0.5, n.y * 0.5 + 0.5), 2.0).rgb, vec3(2.2)); gl_FragColor = vec4(c * (0.05 + 2.6 * smoothstep(-0.02, 0.2, dot(n, uL))) * uDim, 1.0); }`,
     })); dome.add(this.moonOrb);
-    this.altArc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: '#ffd97a', dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.85 })); this.altArc.frustumCulled = false; dome.add(this.altArc);
+    this.altArc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: '#fdd782', dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.85 })); this.altArc.frustumCulled = false; dome.add(this.altArc);
 
     // Planeta
     this.earthU = { uEarth: { value: new THREE.Matrix3() }, uDay: { value: tex.day }, uNight: { value: tex.night }, uWater: { value: tex.water }, uBands: { value: 1 } };
@@ -196,7 +208,7 @@ export class SunView {
     this.solstices = [];
     for (const [ms, text] of [[Date.UTC(y, 5, 21), 'Sol en junio'], [Date.UTC(y, 11, 21), 'Sol en diciembre']] as const) {
       const run = Array.from({ length: 241 }, (_, i) => { const p = at(ms + (i / 240) * 86400000); return v3(fromAltAz(p.alt, p.az), R); });
-      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 240, 0.014, 6), clip('#ffd97a', 0.55)); t.name = 'band'; this.path.add(t);
+      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 240, 0.014, 6), clip('#fdd782', 0.55)); t.name = 'band'; this.path.add(t);
       const vis = run.filter((p) => p.y > 1); if (vis.length) { const p = vis[Math.floor(vis.length * 0.3)].clone().multiplyScalar(1.03); this.solstices.push({ pos: [p.x, p.y, p.z], text }); }
     }
   }
@@ -236,7 +248,6 @@ export class SunView {
       this.light.color.setRGB(...(useSun ? [1, 0.42 + 0.53 * warm, 0.14 + 0.74 * warm] : [0.62, 0.72, 1]) as Vec3);
       this.hemi.intensity = table([[-18, 1.1], [-8, 1.2], [-3, 1.1], [4, 0.85], [20, 1.05]], alt);
       this.hemi.color.setRGB(...([[0, 0.45], [1, 0.45], [2, 1]].map(([i, night]) => table([[-10, night], [-4, [0.45, 0.5, 1.1][i]], [1, [1, 0.66, 0.62][i]], [12, [0.75, 0.88, 1.05][i]]], alt)) as Vec3));
-      this.fox.rotation.y = Math.atan2(cam.position.x, cam.position.z);
       const steps = Array.from({ length: 40 }, (_, i) => v3(fromAltAz((Math.max(p.alt, 0) * i) / 39, p.az), R)); this.altArc.geometry.setFromPoints(steps); this.altArc.computeLineDistances(); this.altArc.visible = p.alt > 1;
       r.setRenderTarget(target); r.clearDepth(); r.render(this.dome, cam);
     } else {

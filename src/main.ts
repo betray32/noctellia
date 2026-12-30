@@ -1,4 +1,4 @@
-import '@fontsource/caprasimo/400.css';
+import '@fontsource/marcellus/400.css';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
 if (window.noctellia?.platform === 'darwin') document.documentElement.classList.add('mac');
@@ -23,16 +23,16 @@ const texture = async (name: string, set: Partial<THREE.Texture> = {}) => { cons
 
 const known = restore(); state.lite = state.quality === 'lite' || (state.quality === 'auto' && !engine.powerful);
 const restoredLite = state.lite;
-const [catalog, milky, moon, fox, day, night, water] = await Promise.all([
-  loadCatalog(), texture('milkyway.png', { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter }), texture(restoredLite ? 'moon-lite.jpg' : 'moon.jpg', { wrapS: THREE.RepeatWrapping }), texture('fox.webp', { colorSpace: THREE.SRGBColorSpace }),
-  texture('earth-day.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-night.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-water.png', { wrapS: THREE.RepeatWrapping }), document.fonts.load('16px Caprasimo'), document.fonts.load("600 14px 'Atkinson Hyperlegible Next Variable'"),
+const [catalog, milky, moon, day, night, water] = await Promise.all([
+  loadCatalog(), texture('milkyway.png', { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter }), texture(restoredLite ? 'moon-lite.jpg' : 'moon.jpg', { wrapS: THREE.RepeatWrapping }),
+  texture('earth-day.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-night.jpg', { wrapS: THREE.RepeatWrapping }), texture('earth-water.png', { wrapS: THREE.RepeatWrapping }), document.fonts.load('16px Marcellus'), document.fonts.load("600 14px 'Atkinson Hyperlegible Next Variable'"),
 ]);
 if (!known) {
   // Primer inicio: la ciudad más poblada de la zona horaria del equipo.
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, city = catalog.cities.find((c) => c[5] === tz); if (city) state.place = UI.fromCity(city);
   state.place = { ...state.place, guess: true }; save(); // el widget lee el mismo lugar
 }
-const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, fox, day, night, water }), lunar = new MoonView(engine, sky, moon), nav = new Navigator(sky), things = new Objects(catalog, sky);
+const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, day, night, water }), lunar = new MoonView(engine, sky, moon), nav = new Navigator(sky), things = new Objects(catalog, sky);
 let touched = 0, slow = 0, beforeBino = 78, hidGround = false;
 const showGround = () => { if (hidGround) { hidGround = false; state.layers.ground = true; ui.syncToggles(); } };
 

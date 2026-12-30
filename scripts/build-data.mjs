@@ -128,19 +128,14 @@ await Promise.all(layers.map(async ({ d, blur }) => {
 }));
 await sharp(Buffer.from(Uint8Array.from(acc)), { raw: { width: W, height: H, channels: 1 } }).png().toFile('public/img/milkyway.png');
 
-// ---------- Texturas y mascota ----------
+// ---------- Texturas ----------
 const G = 'node_modules/three-globe/example/img/', M = 'node_modules/globe.gl/example/moon-landing-sites/';
-const svgBg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect x="12" y="12" width="488" height="488" rx="116" fill="#4b3f94" stroke="#0e0b2b" stroke-width="16"/><circle cx="256" cy="270" r="186" fill="#ffd97a"/></svg>');
-const head = await sharp('assets/noctellia.webp').extract({ left: 340, top: 40, width: 800, height: 740 }).resize(440).png().toBuffer();
 await Promise.all([
   sharp(`${M}lunar_surface.jpg`, { limitInputPixels: false }).resize(8192, 4096).jpeg({ quality: 78 }).toFile('public/img/moon.jpg'),
   sharp(`${M}lunar_surface.jpg`, { limitInputPixels: false }).resize(4096, 2048).jpeg({ quality: 80 }).toFile('public/img/moon-lite.jpg'),
   sharp(`${G}earth-blue-marble.jpg`).jpeg({ quality: 88 }).toFile('public/img/earth-day.jpg'),
   sharp(`${G}earth-night.jpg`).jpeg({ quality: 85 }).toFile('public/img/earth-night.jpg'),
   sharp(`${G}earth-water.png`).greyscale().png().toFile('public/img/earth-water.png'),
-  sharp('assets/noctellia.webp').trim().resize(900, 900, { fit: 'inside' }).webp({ quality: 90 }).toFile('public/img/fox.webp'),
-  sharp('assets/noctellia.webp').trim().resize(280, 280, { fit: 'inside' }).webp({ quality: 90 }).toFile('public/img/fox-small.webp'),
-  sharp(svgBg).composite([{ input: head, left: 40, top: 84 }, { input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect x="12" y="12" width="488" height="488" rx="116" fill="none" stroke="#0e0b2b" stroke-width="16"/></svg>') }]).png().toFile('build/icon.png'),
 ]);
-await sharp('build/icon.png').resize(64).png().toFile('public/img/icon.png');
+await import('./brand.mjs'); // logo e iconos
 console.log({ stars: stars.length, named: Object.keys(info).length, constellations: seen.size, dso: dso.length, cities: cities.length });

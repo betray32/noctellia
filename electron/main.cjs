@@ -56,7 +56,7 @@ function showMain() {
 function createWindow() {
   const win = main = new BrowserWindow({
     width: 1600, height: 980, minWidth: 960, minHeight: 640, show: false,
-    title: 'Noctellia', backgroundColor: '#0e0b2b',
+    title: 'Noctellia', backgroundColor: '#0a0130',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     ...(MAC ? { trafficLightPosition: { x: 20, y: 29 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#fff1c9', height: 44 } }),

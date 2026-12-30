@@ -28,13 +28,13 @@ export class UI {
   constructor(things: Objects, cities: City[], act: Actions) {
     this.things = things; this.act = act; this.cities = cities;
     $('#ui').innerHTML = `
-      <header id="top"><h1 class="word">Noctellia</h1><button id="place" class="btn">${icons.pin}<span></span></button><button id="mini" class="btn" title="Dejar un widget flotante en el escritorio (W)">${icons.widget}<span>Widget</span></button>
+      <header id="top"><h1 class="word" aria-label="Noctellia"><img src="./img/logo.webp" alt="" draggable="false"><span>Noctellia</span></h1><button id="place" class="btn">${icons.pin}<span></span></button><button id="mini" class="btn" title="Dejar un widget flotante en el escritorio (W)">${icons.widget}<span>Widget</span></button>
         <div class="switch panel" role="group" aria-label="Modo"><button data-mode="sky">Cielo</button><button data-mode="sun">Sol</button><button data-mode="moon" title="Fases, calendario y predicciones (L)">Luna</button></div>
         <div id="search" role="search"><label class="panel">${icons.search}<input type="text" placeholder="Buscar en el cielo" aria-label="Buscar estrellas, planetas y constelaciones" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false"></label><ul id="found" class="options panel" role="listbox" hidden></ul></div></header>
       <aside id="sun" class="panel" aria-label="El Sol hoy" hidden></aside>
       <aside id="moon" class="panel" aria-label="La Luna en la fecha elegida" hidden></aside><aside id="moonnext" class="panel" aria-label="Predictor de Luna" hidden></aside>
       <aside id="card" class="panel" aria-live="polite" hidden></aside>
-      <div id="guide"><button id="fox" aria-label="Abrir o cerrar la guía de Noctellia"><img src="./img/fox.webp" alt="" draggable="false"></button><section id="bubble" class="panel" aria-label="Guía"></section></div>
+      <div id="guide"><button id="guideBtn" title="Guía" aria-label="Abrir o cerrar la guía de Noctellia"><img src="./img/logo.webp" alt="" draggable="false"></button><section id="bubble" class="panel" aria-label="Guía"></section></div>
       <div id="tools" class="panel" role="toolbar" aria-label="Herramientas">
         <button class="btn" id="stars" aria-pressed="false" title="Ver las estrellas aunque sea de día (E)">${icons.stars}<span>Estrellas</span></button>
         <button class="btn" id="bino" aria-pressed="false" title="Binoculares (B)">${icons.binoculars}<span>Binoculares</span></button>
@@ -67,7 +67,7 @@ export class UI {
     document.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => (b.onclick = () => { state.sunView = b.dataset.view as 'dome'; this.syncToggles(); }));
     on('#stars', () => a.stars()); on('#bino', () => a.binoculars()); on('#trails', () => a.trails()); on('#map', () => a.map()); on('#in', () => a.zoom(0.6)); on('#out', () => a.zoom(1 / 0.6));
     on('#layersBtn', () => { $('#layers').hidden = !$('#layers').hidden; this.syncToggles(); }); on('#nowBtn', () => a.now());
-    on('#fox', () => { this.open = !this.open; this.renderGuide(); });
+    on('#guideBtn', () => { this.open = !this.open; this.renderGuide(); });
     on('#play', () => this.togglePlay());
     $<HTMLSelectElement>('#rate').onchange = (e) => { state.rate = +(e.target as HTMLSelectElement).value; state.playing = true; if (state.rate !== 1) state.live = false; this.syncToggles(); };
     const step = (d: number) => a.setTime(shiftDays(state.time, d, state.place.tz));
@@ -141,20 +141,20 @@ export class UI {
       this.ribbonKey = key; const b = this.ribbonBase; b.width = w * dpr; b.height = h * dpr; const g = b.getContext('2d')!; g.scale(dpr, dpr);
       const alts = Array.from({ length: w + 1 }, (_, x) => sunAltAz(start + (x / w) * (end - start), lat, lon).alt);
       for (let x = 0; x < w; x++) { g.fillStyle = skyCss(alts[x]); g.fillRect(x, 0, 1.5, h); }
-      const land = g.createLinearGradient(0, mid, 0, h); land.addColorStop(0, 'rgb(14 11 43 / 55%)'); land.addColorStop(1, 'rgb(14 11 43 / 88%)'); g.fillStyle = land; g.fillRect(0, mid, w, h - mid);
-      const curve = (get: (i: number) => number, color: string, width: number, dash: number[] = []) => { g.beginPath(); for (let i = 0; i <= 96; i++) { const x = (i / 96) * w; i ? g.lineTo(x, Y(get(i))) : g.moveTo(x, Y(get(i))); } g.setLineDash(dash); g.strokeStyle = 'rgb(14 11 43 / 45%)'; g.lineWidth = width + 2.5; g.stroke(); g.strokeStyle = color; g.lineWidth = width; g.stroke(); g.setLineDash([]); };
+      const land = g.createLinearGradient(0, mid, 0, h); land.addColorStop(0, 'rgb(10 1 48 / 55%)'); land.addColorStop(1, 'rgb(10 1 48 / 88%)'); g.fillStyle = land; g.fillRect(0, mid, w, h - mid);
+      const curve = (get: (i: number) => number, color: string, width: number, dash: number[] = []) => { g.beginPath(); for (let i = 0; i <= 96; i++) { const x = (i / 96) * w; i ? g.lineTo(x, Y(get(i))) : g.moveTo(x, Y(get(i))); } g.setLineDash(dash); g.strokeStyle = 'rgb(10 1 48 / 45%)'; g.lineWidth = width + 2.5; g.stroke(); g.strokeStyle = color; g.lineWidth = width; g.stroke(); g.setLineDash([]); };
       curve((i) => altAz('Moon', start + (i / 96) * (end - start), state.place).alt, '#e6dcff', 1.5, [2, 4]);
       curve((i) => alts[Math.round((i / 96) * w)], '#ffe9a8', 2.5);
       g.font = `600 12.5px 'Atkinson Hyperlegible Next Variable'`; g.textAlign = 'center'; g.fillStyle = '#d9d2f7';
       const { y, m, d } = localDate(start, tz), stepH = w > 760 ? 2 : 3; for (let t = stepH; t < 24; t += stepH) { const x = X(localToUtc(y, m, d, t, tz)); g.fillRect(x - 0.5, h - 21, 1, 4); g.fillText(String(t), x, h - 6); }
-      const mark = (ms: number | null, text: string) => { if (ms === null) return; const x = X(ms); g.font = `650 13px 'Atkinson Hyperlegible Next Variable'`; const t = `${text} ${this.hm(ms)}`, tw = g.measureText(t).width / 2 + 7, cx = clamp(x, tw + 3, w - tw - 3); g.fillStyle = '#0e0b2b'; g.beginPath(); g.roundRect(cx - tw, 5, tw * 2, 20, 7); g.fill(); g.fillStyle = '#ffd97a'; g.fillText(t, cx, 19.5); g.fillRect(x - 0.75, 25, 1.5, mid - 25); };
+      const mark = (ms: number | null, text: string) => { if (ms === null) return; const x = X(ms); g.font = `650 13px 'Atkinson Hyperlegible Next Variable'`; const t = `${text} ${this.hm(ms)}`, tw = g.measureText(t).width / 2 + 7, cx = clamp(x, tw + 3, w - tw - 3); g.fillStyle = '#0a0130'; g.beginPath(); g.roundRect(cx - tw, 5, tw * 2, 20, 7); g.fill(); g.fillStyle = '#fdd782'; g.fillText(t, cx, 19.5); g.fillRect(x - 0.75, 25, 1.5, mid - 25); };
       mark(this.day.rise, 'Sale'); mark(this.day.set, 'Se pone');
     }
     if (c.width !== this.ribbonBase.width || c.height !== this.ribbonBase.height) { c.width = this.ribbonBase.width; c.height = this.ribbonBase.height; }
     const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ribbonBase, 0, 0); g.scale(dpr, dpr);
     const x = X(state.time), y = Y(sunAltAz(state.time, lat, lon).alt), min = Math.round((state.time - start) / 60000);
-    g.fillStyle = '#0e0b2b'; g.fillRect(x - 2.5, 27, 5, h); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 27, 2, h);
-    g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = '#ffd97a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#0e0b2b'; g.stroke();
+    g.fillStyle = '#0a0130'; g.fillRect(x - 2.5, 27, 5, h); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 27, 2, h);
+    g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = '#fdd782'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#0a0130'; g.stroke();
     if (c.getAttribute('aria-valuenow') !== String(min)) { c.setAttribute('aria-valuenow', String(min)); c.setAttribute('aria-valuetext', this.hm(state.time)); }
   }
 
@@ -262,7 +262,7 @@ export class UI {
       for (let d = 0; d < W; d++) { const t0 = localToUtc(y, 1, 1 + d, 0, tz); for (let h = 0; h < H; h++) { const [r, gr, b] = skyRgb(sunAltAz(t0 + h * 600000, lat, lon).alt), o = (h * W + d) * 4; data.data.set([r, gr, b, 255], o); } } g.putImageData(data, 0, 0);
     }
     const dpr = devicePixelRatio, w = c.clientWidth, h = c.clientHeight; c.width = w * dpr; c.height = h * dpr; const g = c.getContext('2d')!; g.scale(dpr, dpr); g.imageSmoothingQuality = 'high'; g.drawImage(this.yearImage, 0, 0, w, h);
-    const day = (this.day.start - localToUtc(y, 1, 1, 0, tz)) / 86400000, x = ((day + 0.5) / 365) * w, yy = ((state.time - this.day.start) / 86400000) * h; g.fillStyle = 'rgb(255 255 255 / 75%)'; g.fillRect(x - 0.75, 0, 1.5, h); g.beginPath(); g.arc(x, yy, 5, 0, 7); g.fillStyle = '#ffd97a'; g.fill(); g.strokeStyle = '#0e0b2b'; g.lineWidth = 2; g.stroke();
+    const day = (this.day.start - localToUtc(y, 1, 1, 0, tz)) / 86400000, x = ((day + 0.5) / 365) * w, yy = ((state.time - this.day.start) / 86400000) * h; g.fillStyle = 'rgb(255 255 255 / 75%)'; g.fillRect(x - 0.75, 0, 1.5, h); g.beginPath(); g.arc(x, yy, 5, 0, 7); g.fillStyle = '#fdd782'; g.fill(); g.strokeStyle = '#0a0130'; g.lineWidth = 2; g.stroke();
   }
 
   // ---------- Lugar ----------
