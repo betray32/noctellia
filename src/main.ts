@@ -9,6 +9,7 @@ import { Objects } from './objects.ts';
 import { STRIDE, loadCatalog, starDir, starHip, starMag } from './sky/catalog.ts';
 import { Sky } from './sky/sky.ts';
 import { restore, save, state } from './state.ts';
+import { MoonView } from './moon/moonview.ts';
 import { SunView } from './sun/sunview.ts';
 import { drawLabels, type Label } from './ui/labels.ts';
 import { UI, type Actions } from './ui/ui.ts';
@@ -30,7 +31,7 @@ if (!known) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, city = catalog.cities.find((c) => c[5] === tz); if (city) state.place = UI.fromCity(city);
   state.place = { ...state.place, guess: true }; save(); // el widget lee el mismo lugar
 }
-const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, fox, day, night, water }), nav = new Navigator(sky), things = new Objects(catalog, sky);
+const sky = new Sky(engine, catalog, { milky, moon }), sun = new SunView(engine, sky, stage, { moon, fox, day, night, water }), lunar = new MoonView(engine, sky, moon), nav = new Navigator(sky), things = new Objects(catalog, sky);
 let touched = 0, slow = 0, beforeBino = 78, hidGround = false;
 const showGround = () => { if (hidGround) { hidGround = false; state.layers.ground = true; ui.syncToggles(); } };
 
@@ -80,6 +81,12 @@ stage.addEventListener('pointermove', (e) => {
 });
 const release = (e: PointerEvent) => { pointers.delete(e.pointerId); stage.classList.remove('dragging'); if (e.type === 'pointerup' && down && !down.moved) { const id = pick(e.clientX, e.clientY); if (id || !state.selected) actions.select(id); else actions.select(null); } if (!pointers.size) { down = null; nav.release(); } };
 stage.addEventListener('pointerup', release); stage.addEventListener('pointercancel', release);
+// En el modo Luna, arrastrar recorre los días: el ancho de media ventana equivale a una lunación.
+const shiftDays = (n: number) => actions.setTime(state.time + n * 86400000);
+let turning: { x: number; time: number } | null = null;
+stage.addEventListener('pointerdown', (e) => { if (state.mode !== 'moon') return; stage.setPointerCapture(e.pointerId); turning = { x: e.clientX, time: state.time }; stage.classList.add('dragging'); });
+stage.addEventListener('pointermove', (e) => { if (turning && e.clientX !== turning.x) actions.setTime(turning.time + Math.round(((e.clientX - turning.x) / (W * 0.5)) * 29.53) * 86400000); });
+for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, () => { turning = null; stage.classList.remove('dragging'); });
 stage.addEventListener('pointerleave', () => { hover = { x: -1, y: -1, dirty: true }; });
 stage.addEventListener('dblclick', (e) => { if (state.mode !== 'sky') return; const id = pick(e.clientX, e.clientY), t = id && things.get(id); if (t) actions.goTo(t.id, t.zoom); else nav.zoom(0.5, { x: e.clientX, y: e.clientY }); });
 stage.addEventListener('wheel', (e) => { if (state.mode !== 'sky') return; e.preventDefault(); if (!explored) { explored = true; ui.learnedToMove(); } nav.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0017), { x: e.clientX, y: e.clientY }); }, { passive: false });
@@ -88,8 +95,9 @@ addEventListener('keydown', (e) => {
   if ((e.target as Element).closest('input, select, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
   const inButton = !!(e.target as Element).closest('button'), s = state.view.fov * 0.07;
   const keys: Record<string, () => void> = {
-    '/': () => ui.focusSearch(), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), e: () => state.mode === 'sky' && actions.stars(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
+    '/': () => ui.focusSearch(), l: () => actions.setMode(state.mode === 'moon' ? 'sky' : 'moon'), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), e: () => state.mode === 'sky' && actions.stars(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
     arrowleft: () => { nav.follow = null; nav.turn(-s, 0); }, arrowright: () => { nav.follow = null; nav.turn(s, 0); }, arrowup: () => { nav.follow = null; nav.turn(0, s); }, arrowdown: () => { nav.follow = null; nav.turn(0, -s); }, escape: () => actions.select(null), c: () => { state.layers.figures = !state.layers.figures; ui.syncToggles(); save(); },
+    ...(state.mode === 'moon' && { arrowleft: () => shiftDays(-1), arrowright: () => shiftDays(1) }),
   };
   if (e.key === ' ' && !inButton) { e.preventDefault(); ui.togglePlay(); return; }
   const f = keys[e.key.toLowerCase()]; if (f) { e.preventDefault(); f(); }
@@ -141,11 +149,12 @@ function frame(now: number) {
   sky.updateTime(now); nav.update(dt);
   const isSky = state.mode === 'sky', nightness = table([[-12, 1], [-2, 0.55], [8, 0.18]], sky.sunAlt);
   if (isSky) { sky.render(engine.scene); Object.assign(engine.bloom, { strength: 0.32 * nightness + 0.06, radius: 0.55, threshold: 1 }); }
+  else if (state.mode === 'moon') { lunar.render(engine.scene); Object.assign(engine.bloom, { strength: 0.22, radius: 0.6, threshold: 1 }); }
   else { sun.render(engine.scene); Object.assign(engine.bloom, { strength: 0.42, radius: 0.6, threshold: 1.25 }); }
   engine.present(now);
   let cursor = null;
   if (isSky && state.selected && !state.selected.startsWith('con:')) { const t = things.get(state.selected), p = t && sky.project(things.world(t), W, H); if (p && t) { const b = sky.bodies.get(t.id.slice(5)), r = b ? b.radius * sky.pixelsPerRadian / engine.dpr : 0; if (r < H * 0.2) cursor = { x: p[0], y: p[1], r: Math.max(12, r * (t.id === 'body:Saturn' ? 2.4 : 1) + 8) }; } }
-  drawLabels(ctx, isSky ? skyLabels() : sun.labels(W, H), W, H, sharp, cursor, now, sky.sunAlt > -5 && !(state.mode === 'sun' && state.sunView === 'earth'));
+  drawLabels(ctx, isSky ? skyLabels() : state.mode === 'sun' ? sun.labels(W, H) : [], W, H, sharp, cursor, now, sky.sunAlt > -5 && !(state.mode === 'sun' && state.sunView === 'earth'));
   if (hover.dirty && !down) { hover.dirty = false; stage.classList.toggle('over', isSky && hover.x >= 0 && !!pick(hover.x, hover.y)); }
   ui.update(now);
 }

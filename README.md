@@ -15,6 +15,11 @@ El cielo sobre ti, en 3D. Una app de escritorio para mirar la cúpula celeste de
 - El arco solar en 3D sobre una isla con luz y sombras reales, y la Tierra vista desde el espacio.
 - Mapa de luz de todo el año.
 
+**Luna**
+- La Luna de cerca en cualquier fecha, con la fase, la inclinación y la cara que se ven desde tu lugar. Arrástrala para recorrer los días.
+- Calendario del mes con la forma de cada noche.
+- Predictor: próximas fases, próxima superluna y próximos eclipses de Luna y de Sol visibles desde tu ubicación. Haz clic en uno para verlo.
+
 ## Calidad gráfica
 
 La app elige sola entre dos calidades según la tarjeta de video, y baja a ligera si faltan cuadros. Puedes cambiarla en **Capas > Calidad gráfica**.
@@ -41,6 +46,7 @@ Para desarrollar: `npm run dev`. Pruebas de los cálculos: `npm test`. Instalado
 | Arrastrar, flechas | Mirar alrededor |
 | `E` | Ver las estrellas aunque sea de día |
 | `B` / `R` / `M` / `C` | Binoculares / Rastros / Mapa / Constelaciones |
+| `L` | Modo Luna; ahí, las flechas cambian de día |
 | `W` | Widget |
 | Espacio | Pausar el tiempo |
 | `Ctrl+K` | Buscar |
@@ -52,7 +58,7 @@ En Windows, la app lee la ubicación del sistema. Si está desactivada, o en Mac
 
 ## Precisión
 
-Las posiciones se calculan con [Astronomy Engine](https://github.com/cosinekitty/astronomy). La hora dorada se define con el Sol entre −4° y 6°, y la hora azul entre −6° y −4°. Las horas suponen un horizonte plano: con cerros alrededor, el Sol aparece más tarde y se va antes.
+Las posiciones se calculan con [Astronomy Engine](https://github.com/cosinekitty/astronomy). La hora dorada se define con el Sol entre −4° y 6°, y la hora azul entre −6° y −4°. Una superluna es una luna llena a menos de 360.000 km, y los eclipses penumbrales se omiten porque casi no se notan. Las horas suponen un horizonte plano: con cerros alrededor, el Sol aparece más tarde y se va antes.
 
 La superficie de los planetas y el aspecto de las nebulosas son ilustraciones generadas en la GPU. La Luna y la Tierra usan imágenes de NASA.
 

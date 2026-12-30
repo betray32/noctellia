@@ -8,7 +8,7 @@ export const state = {
   /** Segundos simulados por segundo real. */ rate: 1,
   playing: true,
   /** true mientras la app sigue la hora real. */ live: true,
-  mode: 'sky' as 'sky' | 'sun',
+  mode: 'sky' as 'sky' | 'sun' | 'moon',
   sunView: 'dome' as 'dome' | 'earth',
   place: { name: 'Greenwich', detail: 'Reino Unido', lat: 51.48, lon: 0, tz: 'Europe/London' } as Place,
   view: { az: 0, alt: 24, fov: 78 },

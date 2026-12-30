@@ -146,7 +146,7 @@ export class Sky {
       const kind = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].indexOf(id);
       const mesh = new THREE.Mesh(bg, new THREE.ShaderMaterial({
         vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...premultiplied,
-        uniforms: { ...u, uDir: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uToSun: { value: new THREE.Vector3() }, uAxes: { value: new THREE.Matrix3() }, uKind: { value: kind }, uRadius: { value: 0.01 }, uExtent: { value: id === 'Saturn' ? 2.4 : 1.06 }, uPixel: { value: 0.01 }, uPower: { value: 1 }, uTransmit: { value: new THREE.Vector3(1, 1, 1) }, uCover: { value: 1 } },
+        uniforms: { ...u, uDir: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uToSun: { value: new THREE.Vector3() }, uAxes: { value: new THREE.Matrix3() }, uKind: { value: kind }, uRadius: { value: 0.01 }, uExtent: { value: id === 'Saturn' ? 2.4 : 1.06 }, uPixel: { value: 0.01 }, uPower: { value: 1 }, uTransmit: { value: new THREE.Vector3(1, 1, 1) }, uCover: { value: 1 }, uBlock: { value: new THREE.Vector4() } },
       }));
       this.bodyMeshes.set(id, mesh); add(`body${i}`, mesh);
     }
@@ -243,7 +243,7 @@ export class Sky {
       u.uRadius.value = b.radius; u.uPixel.value = 1 / Math.max(px, 0.5);
       const w = this.worldOf(id);
       u.uTransmit.value.set(...(air ? this.transmit(state.layers.ground ? w[1] : Math.abs(w[1]) + 0.1) : [1, 1, 1]));
-      u.uCover.value = air ? night : 1;
+      u.uCover.value = air ? night : 1; if (id === 'Sun') { const l = this.bodies.get('Moon')!; u.uBlock.value.set(...l.dir, l.radius); }
       const narrow = clamp((25 - state.view.fov) / 22, 0, 1);
       u.uPower.value = id === 'Sun' ? (state.view.fov < 6 ? 2.2 + state.view.fov * 6 : 38) : id === 'Moon' ? (3.4 - 2.2 * narrow) * (0.35 + 0.65 * night) : 1.15;
       m.visible = id === 'Sun' || id === 'Moon' || px > 0.8;

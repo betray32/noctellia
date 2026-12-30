@@ -196,7 +196,7 @@ varying vec2 vP; varying float vAlt;
 ${NOISE}
 uniform vec3 uDir, uRight, uUp, uToSun; uniform mat3 uAxes; uniform int uKind;
 uniform float uPixel, uPower, uAir, uTime; uniform sampler2D uMoonMap;
-uniform vec3 uTransmit; uniform float uCover;
+uniform vec3 uTransmit; uniform float uCover; uniform vec4 uBlock; uniform float uRadius;
 vec3 surface(vec3 n, out float rough) {
   vec3 b = n * uAxes; float lat = asin(clamp(b.z, -1.0, 1.0)), lon = atan(b.y, b.x); rough = 0.0;
   if (uKind == 1) {
@@ -227,6 +227,8 @@ void main() {
   if (uKind == 0) {
     float g = 0.9 + 0.2 * fbm(vec3(vP * 26.0, uTime * 0.05), 4);
     col = vec3(1.0, 0.86, 0.62) * (0.35 + 0.65 * pow(z, 0.55)) * g;
+    // Eclipse solar: de día los astros solo suman luz, así que el Sol se recorta donde lo tapa la Luna.
+    float gap = length(normalize(uDir + (uRight * vP.x + uUp * vP.y) * tan(uRadius)) - uBlock.xyz), soft = aa * uRadius; alpha *= smoothstep(uBlock.w - soft, uBlock.w + soft, gap);
   } else {
     float rough, nl; vec3 alb = surface(n, rough); nl = dot(n, uToSun);
     // La Luna casi no se oscurece hacia el borde; los planetas con atmósfera sí.

@@ -6,11 +6,12 @@ import type { City } from '../sky/catalog.ts';
 import { save, state, type Layers } from '../state.ts';
 import { PHASE_COLOR, PHASE_NAME, skyCss, skyRgb } from '../sun/palette.ts';
 import { goldenStatus, hourMinute, span } from '../sun/next.ts';
+import { MoonPanel } from '../moon/moonpanel.ts';
 import { icons } from './icons.ts';
 
 export interface Actions {
   goTo(id: string, fov?: number): void; look(alt: number, az: number, fov: number): void; zoom(f: number): void; setTime(ms: number): void; now(): void;
-  setPlace(p: Place): void; setMode(m: 'sky' | 'sun'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; stars(on?: boolean): void; select(id: string | null): void; quality(q: 'auto' | 'high' | 'lite'): void;
+  setPlace(p: Place): void; setMode(m: 'sky' | 'sun' | 'moon'): void; map(): void; binoculars(on?: boolean): void; trails(on?: boolean): void; stars(on?: boolean): void; select(id: string | null): void; quality(q: 'auto' | 'high' | 'lite'): void;
 }
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -19,7 +20,7 @@ const LAYERS: [keyof Layers, string][] = [['figures', 'Constelaciones'], ['names
 const BORTLE = ['', 'Sin luz artificial', 'Muy oscuro', 'Campo', 'Campo cercano', 'Pueblo', 'Afueras', 'Barrio', 'Ciudad', 'Centro de ciudad'];
 
 export class UI {
-  day!: SunDay; private things: Objects; private act: Actions; private cities: City[];
+  private moon!: MoonPanel; day!: SunDay; private things: Objects; private act: Actions; private cities: City[];
   private lesson: { l: Lesson; i: number; layers: Layers; bortle: number } | null = null; private tab: 'tonight' | 'learn' = 'tonight'; private open = true;
   private ribbonKey = ''; private ribbonBase = document.createElement('canvas'); private yearKey = ''; private tick = 0; private cardKey = ''; private guideAt = 0; private moved = localStorage.getItem('noctellia-moved') === '1';
 
@@ -27,9 +28,10 @@ export class UI {
     this.things = things; this.act = act; this.cities = cities;
     $('#ui').innerHTML = `
       <header id="top"><h1 class="word">Noctellia</h1><button id="place" class="btn">${icons.pin}<span></span></button><button id="mini" class="btn" title="Dejar un widget flotante en el escritorio (W)">${icons.widget}<span>Widget</span></button>
-        <div class="switch panel" role="group" aria-label="Modo"><button data-mode="sky">Cielo</button><button data-mode="sun">Sol</button></div>
+        <div class="switch panel" role="group" aria-label="Modo"><button data-mode="sky">Cielo</button><button data-mode="sun">Sol</button><button data-mode="moon" title="Fases, calendario y predicciones (L)">Luna</button></div>
         <div id="search" role="search"><label class="panel">${icons.search}<input type="text" placeholder="Buscar en el cielo" aria-label="Buscar estrellas, planetas y constelaciones" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false"></label><ul id="found" class="options panel" role="listbox" hidden></ul></div></header>
       <aside id="sun" class="panel" aria-label="El Sol hoy" hidden></aside>
+      <aside id="moon" class="panel" aria-label="La Luna en la fecha elegida" hidden></aside><aside id="moonnext" class="panel" aria-label="Predictor de Luna" hidden></aside>
       <aside id="card" class="panel" aria-live="polite" hidden></aside>
       <div id="guide"><button id="fox" aria-label="Abrir o cerrar la guía de Noctellia"><img src="./img/fox.webp" alt="" draggable="false"></button><section id="bubble" class="panel" aria-label="Guía"></section></div>
       <div id="tools" class="panel" role="toolbar" aria-label="Herramientas">
@@ -49,6 +51,7 @@ export class UI {
           <button class="btn icon" id="play"></button><select id="rate" class="btn" aria-label="Velocidad del tiempo"><option value="1">Tiempo real</option><option value="60">1 min/s</option><option value="600">10 min/s</option><option value="3600">1 h/s</option><option value="86164">1 noche/s</option></select><button class="btn main" id="nowBtn">Ahora</button></div></div>
         <div class="rib"><canvas id="ribbon" tabindex="0" role="slider" aria-label="Hora del día" aria-valuemin="0" aria-valuemax="1440"></canvas></div></section>
       <dialog id="placebox" class="panel"></dialog>`;
+    this.moon = new MoonPanel({ setTime: (ms) => act.setTime(ms), solar: (ms) => { act.setTime(ms); act.setMode('sky'); act.goTo('body:Sun', 1.6); } });
     this.wire(); this.syncToggles(); this.renderGuide();
   }
 
@@ -104,7 +107,7 @@ export class UI {
     $('#play').innerHTML = state.playing ? icons.pause : icons.play; $('#play').setAttribute('aria-label', state.playing ? 'Pausar el tiempo' : 'Avanzar el tiempo');
     $<HTMLSelectElement>('#rate').value = String([1, 60, 600, 3600, 86164].includes(state.rate) ? state.rate : 600);
     $('#nowBtn').hidden = state.live; $<HTMLSelectElement>('#quality').value = state.quality; $('#quality option').textContent = state.quality === 'auto' ? `Automática (${state.lite ? 'ligera' : 'alta'})` : 'Automática';
-    $('#tools').hidden = !sky; $('#sun').hidden = sky; $('#sunview').hidden = sky; if (!sky) $('#layers').hidden = true;
+    $('#tools').hidden = !sky; $('#sun').hidden = $('#sunview').hidden = state.mode !== 'sun'; $('#moon').hidden = $('#moonnext').hidden = state.mode !== 'moon'; if (!sky) $('#layers').hidden = true;
     $('#guide').hidden = !sky && !this.lesson; $('#guide').style.left = sky ? '' : '370px'; $('#card').hidden = !sky || !state.selected;
     $('#place span').textContent = state.place.name;
   }
@@ -122,7 +125,7 @@ export class UI {
     $('.clock .now').textContent = this.hm(state.time);
     $('#date span').textContent = new Intl.DateTimeFormat('es-CL', { timeZone: state.place.tz, day: 'numeric', month: 'short', year: 'numeric' }).format(state.time);
     const f = state.view.fov; $('#tools .fov').textContent = f >= 10 ? `${Math.round(f)}°` : f >= 1 ? `${num(f, 1)}°` : f * 60 >= 1 ? `${num(f * 60, 0)}′` : `${num(f * 3600, 0)}″`;
-    if (state.mode === 'sun') this.renderSun(); else if (state.selected) this.renderCard(this.things.get(state.selected));
+    if (state.mode === 'sun') this.renderSun(); else if (state.mode === 'moon') this.moon.update(this.day); else if (state.selected) this.renderCard(this.things.get(state.selected));
   }
 
   // ---------- Cinta de tiempo: un día entero pintado con el color real de cada hora ----------
@@ -166,8 +169,8 @@ export class UI {
     this.cardKey = key;
     if (body) { const r = riseSet(body as 'Moon', this.day.start, state.place); facts.push(['Sale', this.hm(r.rise)], ['Se pone', this.hm(r.set)]); }
     const close = t.id.startsWith('con:') ? 'Ver completa' : 'Acercar';
-    el.innerHTML = `<button class="btn icon x" aria-label="Cerrar ficha">${icons.close}</button><h2>${esc(t.name)}</h2><p class="kind">${esc(t.kind)}</p><p class="about">${esc(t.text)}</p><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${drowned ? '<p class="drowned">A esta hora hay demasiada luz del Sol para ver esto.</p><div class="row"><button class="btn main" id="light">Mostrar las estrellas</button></div>' : ''}<div class="row"><button class="btn${drowned ? '' : ' main'}" id="near">${close}</button><button class="btn" id="wide">Ver alrededor</button></div>`;
-    el.scrollTop = 0;
+    el.innerHTML = `<button class="btn icon x" aria-label="Cerrar ficha">${icons.close}</button><h2>${esc(t.name)}</h2><p class="kind">${esc(t.kind)}</p><p class="about">${esc(t.text)}</p><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${drowned ? '<p class="drowned">A esta hora hay demasiada luz del Sol para ver esto.</p><div class="row"><button class="btn main" id="light">Mostrar las estrellas</button></div>' : ''}<div class="row"><button class="btn${drowned ? '' : ' main'}" id="near">${close}</button><button class="btn" id="wide">Ver alrededor</button></div>${body === 'Moon' ? '<div class="row"><button class="btn" id="phases">Fases y predicciones</button></div>' : ''}`;
+    el.scrollTop = 0; if (body === 'Moon') $('#phases').onclick = () => this.act.setMode('moon');
     if (drowned) $('#light').onclick = () => this.act.stars(true);
     $('.x', el).onclick = () => this.act.select(null); $('#near').onclick = () => this.act.goTo(t.id, t.zoom); $('#wide').onclick = () => this.act.goTo(t.id, 60);
   }
