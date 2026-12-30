@@ -6,6 +6,7 @@ import type { City } from '../sky/catalog.ts';
 import { save, state, type Layers } from '../state.ts';
 import { PHASE_COLOR, PHASE_NAME, skyCss, skyRgb } from '../sun/palette.ts';
 import { goldenStatus, hourMinute, span } from '../sun/next.ts';
+import { bestNights, nextNights, type Night } from '../moon/nights.ts';
 import { MoonPanel } from '../moon/moonpanel.ts';
 import { icons } from './icons.ts';
 
@@ -21,7 +22,7 @@ const BORTLE = ['', 'Sin luz artificial', 'Muy oscuro', 'Campo', 'Campo cercano'
 
 export class UI {
   private moon!: MoonPanel; day!: SunDay; private things: Objects; private act: Actions; private cities: City[];
-  private lesson: { l: Lesson; i: number; layers: Layers; bortle: number } | null = null; private tab: 'tonight' | 'learn' = 'tonight'; private open = true;
+  private lesson: { l: Lesson; i: number; layers: Layers; bortle: number } | null = null; private nights: { key: string; list: Night[] } | null = null; private tab: 'tonight' | 'learn' | 'plan' = 'tonight'; private open = true;
   private ribbonKey = ''; private ribbonBase = document.createElement('canvas'); private yearKey = ''; private tick = 0; private cardKey = ''; private guideAt = 0; private moved = localStorage.getItem('noctellia-moved') === '1';
 
   constructor(things: Objects, cities: City[], act: Actions) {
@@ -43,6 +44,7 @@ export class UI {
         <button class="btn icon" id="out" aria-label="Alejar" title="Alejar (−)">${icons.minus}</button><span class="fov" title="Ancho de lo que ves"></span><button class="btn icon" id="in" aria-label="Acercar" title="Acercar (+)">${icons.plus}</button></div>
       <div id="layers" class="panel" hidden>${LAYERS.map(([k, t]) => `<label class="toggle">${t}<input type="checkbox" data-layer="${k}"></label>`).join('')}
         <label class="toggle">Luz roja para salir a observar<input type="checkbox" id="red"></label>
+        <label class="toggle">Avisar antes de la hora dorada<input type="checkbox" data-alert="golden"></label><label class="toggle">Avisar de eclipses y superlunas<input type="checkbox" data-alert="moon"></label><p class="note">Los avisos llegan con Noctellia o su widget abiertos.</p>
         <label class="slide">Luz de ciudad <output></output><input type="range" id="bortle" min="1" max="9" step="1"></label>
         <label class="toggle pick">Calidad gráfica<select id="quality" class="btn"><option value="auto"></option><option value="high">Alta</option><option value="lite">Ligera</option></select></label></div>
       <div id="sunview" class="switch panel" role="group" aria-label="Vista del Sol" hidden><button data-view="dome">Tu horizonte</button><button data-view="earth">La Tierra</button></div>
@@ -74,6 +76,7 @@ export class UI {
     di.onclick = (e) => e.stopPropagation();
     di.onchange = () => { const [y, m, d] = di.value.split('-').map(Number); if (y > 1600 && y < 2400) a.setTime(sameClock(state.time, y, m, d, state.place.tz)); };
     document.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((i) => (i.onchange = () => { state.layers[i.dataset.layer as keyof Layers] = i.checked; if (!this.lesson) save(); }));
+    document.querySelectorAll<HTMLInputElement>('[data-alert]').forEach((i) => (i.onchange = () => { state.alerts[i.dataset.alert as 'moon'] = i.checked; if (!this.lesson) save(); }));
     $<HTMLInputElement>('#red').onchange = (e) => { state.red = (e.target as HTMLInputElement).checked; document.documentElement.classList.toggle('red', state.red); };
     $<HTMLInputElement>('#bortle').oninput = (e) => { state.bortle = +(e.target as HTMLInputElement).value; if (!this.lesson) save(); this.syncToggles(); };
     $<HTMLSelectElement>('#quality').onchange = (e) => a.quality((e.target as HTMLSelectElement).value as 'auto');
@@ -103,6 +106,7 @@ export class UI {
     document.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.sunView)));
     press('#stars', state.stars); press('#bino', state.binoculars); press('#trails', state.trails); $('#layersBtn').setAttribute('aria-expanded', String(!$('#layers').hidden));
     document.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((i) => (i.checked = state.layers[i.dataset.layer as keyof Layers]));
+    document.querySelectorAll<HTMLInputElement>('[data-alert]').forEach((i) => (i.checked = state.alerts[i.dataset.alert as 'moon']));
     $<HTMLInputElement>('#bortle').value = String(state.bortle); $('#layers output').textContent = BORTLE[state.bortle];
     $('#play').innerHTML = state.playing ? icons.pause : icons.play; $('#play').setAttribute('aria-label', state.playing ? 'Pausar el tiempo' : 'Avanzar el tiempo');
     $<HTMLSelectElement>('#rate').value = String([1, 60, 600, 3600, 86164].includes(state.rate) ? state.rate : 600);
@@ -200,17 +204,28 @@ export class UI {
       el.innerHTML = `${x}<h3 style="padding-right:40px">${esc(l.title)}</h3><p class="say" aria-live="polite">${esc(l.steps[i].text)}</p><div class="row" style="align-items:center"><span class="step" style="flex:1">Paso ${i + 1} de ${l.steps.length}</span>${i ? '<button class="btn" id="back" style="flex:none">Atrás</button>' : ''}<button class="btn main" id="fwd" style="flex:none">${last ? 'Terminar' : 'Siguiente'}</button></div>`;
       $('.x', el).onclick = () => this.endLesson(); $('#fwd').onclick = () => (last ? this.endLesson() : this.stepLesson(1)); if (i) $('#back').onclick = () => this.stepLesson(-1); return;
     }
-    const tabs = `${x}<div class="tabs"><button data-tab="tonight" aria-pressed="${this.tab === 'tonight'}">Esta noche</button><button data-tab="learn" aria-pressed="${this.tab === 'learn'}">Aprender</button></div>`;
+    const tabs = `${x}<div class="tabs"><button data-tab="tonight" aria-pressed="${this.tab === 'tonight'}">Esta noche</button><button data-tab="plan" aria-pressed="${this.tab === 'plan'}">Planificar</button><button data-tab="learn" aria-pressed="${this.tab === 'learn'}">Aprender</button></div>`;
     if (this.tab === 'tonight') {
       const { t, items } = this.tonight(), later = t - state.time > 60000;
       el.innerHTML = `${tabs}<h3>${later ? `Desde las ${this.hm(t)} busca esto` : 'Esto se ve ahora mismo'}</h3>${this.moved ? '' : '<p class="tip">Arrastra para mirar alrededor. Gira la rueda para acercarte: aparecen más estrellas.</p>'}<ul>${items.map((i) => `<li><button data-go="${i.id}"><b>${esc(i.name)}</b><span>${i.note}</span></button></li>`).join('')}</ul>${later ? '<button class="btn main dusk">Ver el cielo de esta noche</button>' : ''}`;
       if (later) $('.dusk', el).onclick = () => { this.act.setTime(t); this.act.look(28, state.place.lat < 0 ? 180 : 0, 90); this.renderGuide(); };
       el.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => (b.onclick = () => { if (later) this.act.setTime(t); this.act.goTo(b.dataset.go!); if (later) this.renderGuide(); }));
-    } else {
+    } else if (this.tab === 'plan') this.renderPlan(el, tabs);
+    else {
       const ls = lessons(state.place.lat); el.innerHTML = `${tabs}<h3>Lecciones cortas en el cielo</h3><ul>${ls.map((l, i) => `<li><button data-l="${i}"><b>${esc(l.title)}</b><span>${l.steps.length} pasos, ${l.minutes} min</span></button></li>`).join('')}</ul>`;
       el.querySelectorAll<HTMLElement>('[data-l]').forEach((b) => (b.onclick = () => this.startLesson(ls[+b.dataset.l!])));
     }
     $('.x', el).onclick = () => { this.open = false; this.renderGuide(); }; el.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab as 'learn'; this.renderGuide(); }));
+  }
+  /** Las próximas 30 noches según sus horas oscuras y sin Luna. */
+  private renderPlan(el: HTMLElement, tabs: string) {
+    const p = state.place, tz = p.tz, key = [this.day.start, state.time - this.day.start < 43200000, p.lat, p.lon, tz].join(); if (this.nights?.key !== key) this.nights = { key, list: nextNights(state.time, p) };
+    const { list } = this.nights, best = bestNights(list), top = Math.max(3600000, ...list.map((n) => n.dark)), date = (ms: number) => new Intl.DateTimeFormat('es-CL', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
+    const say = (n: Night) => n.dark ? `${span(n.dark)} sin Luna, desde las ${this.hm(n.from)}` : 'Sin horas oscuras';
+    el.innerHTML = `${tabs}<h3>Mejores noches para ver estrellas</h3><p class="tip">Horas de cielo oscuro y sin Luna en las próximas 30 noches.</p>
+      <div class="bars">${list.map((n, i) => `<button data-n="${i}"${best.includes(n) ? ' class="best"' : ''} title="${date(n.noon)}: ${say(n)}" aria-label="${date(n.noon)}: ${say(n)}"><i style="height:${Math.round((n.dark / top) * 100)}%"></i></button>`).join('')}</div><div class="ends"><span>${date(list[0].noon)}</span><span>${date(list[list.length - 1].noon)}</span></div>
+      ${best.length ? `<ul>${best.map((n) => `<li><button data-n="${list.indexOf(n)}"><b>${date(n.noon)}</b><span>${say(n)}</span></button></li>`).join('')}</ul>` : '<p>En estas fechas no hay noches con una hora completa de oscuridad en este lugar.</p>'}`;
+    el.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => (b.onclick = () => { const n = list[+b.dataset.n!]; this.act.setTime(n.from ?? n.noon + 43200000); this.act.look(28, p.lat < 0 ? 180 : 0, 90); }));
   }
   private startLesson(l: Lesson) { this.act.select(null); this.lesson = { l, i: 0, layers: { ...state.layers }, bortle: state.bortle }; this.stepLesson(0); }
   private stepLesson(d: number) { this.lesson!.i += d; this.stage(this.lesson!.l.steps[this.lesson!.i].scene); this.renderGuide(); }

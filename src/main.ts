@@ -4,6 +4,7 @@ import './style.css';
 if (window.noctellia?.platform === 'darwin') document.documentElement.classList.add('mac');
 import * as THREE from 'three';
 import { DEG, clamp, dot, fromAltAz, shiftDays, table, type Vec3 } from './astro.ts';
+import { startAlerts } from './alerts.ts';
 import { Engine } from './engine.ts';
 import { Objects } from './objects.ts';
 import { STRIDE, loadCatalog, starDir, starHip, starMag } from './sky/catalog.ts';
@@ -162,6 +163,6 @@ function frame(now: number) {
   if (hover.dirty && !down) { hover.dirty = false; stage.classList.toggle('over', isSky && hover.x >= 0 && !!pick(hover.x, hover.y)); }
   ui.update(now);
 }
-engine.renderer.setAnimationLoop(frame);
+engine.renderer.setAnimationLoop(frame); startAlerts();
 requestAnimationFrame(() => setTimeout(() => document.querySelector('#splash')!.classList.add('done'), 350));
 if (import.meta.env.DEV) Object.assign(window, { dev: { state, sky, sun, nav, actions, ui, engine, dot } });

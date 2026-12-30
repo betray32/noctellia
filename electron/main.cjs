@@ -7,6 +7,7 @@ const { pathToFileURL } = require('node:url');
 const DEV_URL = !app.isPackaged && process.env.NOCTELLIA_DEV_URL;
 const DIST = path.join(__dirname, '..', 'dist');
 
+app.setAppUserModelId('cl.noctellia.app'); // Windows lo exige para mostrar avisos
 app.commandLine.appendSwitch('force_high_performance_gpu');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },

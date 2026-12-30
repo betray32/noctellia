@@ -16,6 +16,7 @@ export const state = {
   /** Escala de Bortle: 1 cielo prístino, 9 centro de ciudad. */ bortle: 2,
   trails: false,
   /** Apaga la luz del Sol para ver las estrellas a cualquier hora. */ stars: false,
+  /** Avisos de escritorio; apagados hasta que se pidan. */ alerts: { golden: false, moon: false },
   binoculars: false,
   red: false,
   /** auto elige según la tarjeta de video y baja sola si faltan cuadros. */ quality: 'auto' as 'auto' | 'high' | 'lite',
@@ -26,15 +27,15 @@ export const state = {
 
 const KEY = 'noctellia';
 export function save() {
-  const { place, layers, bortle, quality } = state;
-  localStorage.setItem(KEY, JSON.stringify({ place, layers, bortle, quality }));
+  const { place, layers, bortle, quality, alerts } = state;
+  localStorage.setItem(KEY, JSON.stringify({ place, layers, bortle, quality, alerts }));
 }
 export function restore(): boolean {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!s?.place?.tz || !Number.isFinite(s.place.lat)) return false;
     state.place = s.place;
-    Object.assign(state.layers, s.layers);
+    Object.assign(state.layers, s.layers); Object.assign(state.alerts, s.alerts);
     state.bortle = s.bortle ?? 2; state.quality = s.quality ?? 'auto';
     return !s.place.guess;
   } catch { return false; }

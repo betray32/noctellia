@@ -3,6 +3,8 @@ import '@fontsource/caprasimo/400.css';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './widget.css';
 import { apply, bodyState, clamp, dayBounds, moonAge, moonPhaseName, skyMatrix, sunAltAz, sunDay, table, toAltAz, type SunDay, type Vec3 } from '../astro.ts';
+import { startAlerts } from '../alerts.ts';
+import { litPath, nextMoonEvent, whenText } from '../moon/forecast.ts';
 import { BODY_TEXT } from '../content.ts';
 import { restore, state } from '../state.ts';
 import { skyCss } from '../sun/palette.ts';
@@ -17,14 +19,14 @@ api?.widgetPinned().then(showPin);
 // La zona arrastrable no entrega eventos de ratón a la página; el proceso principal avisa si el cursor está encima.
 api?.onWidgetHover((on) => document.body.classList.toggle('hover', on));
 
-restore(); addEventListener('storage', () => { restore(); day = null; draw(); });
+restore(); addEventListener('storage', () => { restore(); day = null; event = null; draw(); });
 const raw: ArrayBuffer = await (await fetch('./data/stars.bin')).arrayBuffer(), stars = new Float32Array(raw, 0, 700 * STRIDE);
 await Promise.all([document.fonts.load('16px Caprasimo'), document.fonts.ready]);
-let day: SunDay | null = null;
+let day: SunDay | null = null, event: ReturnType<typeof nextMoonEvent> | null = null;
 
 function draw() {
   const now = Date.now(), p = state.place, w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
-  if (!day || now < day.start || now >= day.end || dayBounds(now, p.tz)[0] !== day.start) day = sunDay(now, p);
+  if (!day || now < day.start || now >= day.end || dayBounds(now, p.tz)[0] !== day.start) { day = sunDay(now, p); event = null; }
   if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sun = sunAltAz(now, p.lat, p.lon), m = skyMatrix(now, p), south = p.lat < 0, ground = h - 56;
   // Vuelta completa al horizonte. El centro va corrido a la derecha para que el zorrito no tape el Sol al salir o ponerse.
@@ -56,8 +58,10 @@ function draw() {
 
   const s = goldenStatus(now, p, day), set = (q: string, v: string) => { const e = $(q); if (e.textContent !== v) e.textContent = v; };
   set('time', hourMinute(now, p.tz)); set('.place', p.name); set('.next', s.golden ? s.title.replace(/.*Quedan (.*)/, 'Hora dorada, $1 más') : s.title); $('.next').classList.toggle('golden', s.golden);
+  if (!event || now > event.ms) event = nextMoonEvent(now, p);
+  set('.moon span', `${event.name} ${whenText(now, event.ms, p.tz).toLowerCase()}`); $('.moon path').setAttribute('d', litPath(age, 9, south));
   const list = seen.length > 1 ? `${seen.slice(0, -1).join(', ')} y ${seen.at(-1)}` : seen[0], moonText = `${moonPhaseName(age)}, ${Math.round(moon.lit * 100)} %`;
   set('.see', sun.alt > -6 ? (day.set && now < day.set ? `El Sol se pone a las ${hourMinute(day.set, p.tz)}` : moonText) : list ? `${seen.length > 1 ? 'Se ven' : 'Se ve'} ${list}` : moonText);
 }
-draw(); setInterval(() => { if (!document.hidden) draw(); }, 1000);
+startAlerts(); draw(); setInterval(() => { if (!document.hidden) draw(); }, 1000);
 if (import.meta.env.DEV) Object.assign(window, { draw });

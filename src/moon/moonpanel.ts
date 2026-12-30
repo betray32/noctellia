@@ -2,7 +2,7 @@ import { altAz, bodyState, compass, localDate, localToUtc, moonAge, moonPhaseNam
 import { state } from '../state.ts';
 import { hourMinute } from '../sun/next.ts';
 import { icons } from '../ui/icons.ts';
-import { daysBetween, earthShadow, eclipseNow, litPath, moonKm, moonMonth, NIGHT_HOUR, nextLunarEclipse, nextPhases, nextSolarEclipse, nextSupermoon, type EclipseKind, type PhaseEvent } from './forecast.ts';
+import { earthShadow, eclipseNow, litPath, moonKm, moonMonth, NIGHT_HOUR, nextLunarEclipse, nextPhases, nextSolarEclipse, nextSupermoon, whenText, type EclipseKind, type PhaseEvent } from './forecast.ts';
 
 export interface MoonActions { setTime(ms: number): void; /** Abre el cielo mirando al Sol, para un eclipse solar. */ solar(ms: number): void }
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -74,10 +74,7 @@ export class MoonPanel {
     ].filter((x) => !!x).sort((x, z) => x.ms - z.ms).map((x) => x.html).join('') + `<li class="note">Eclipses visibles desde ${p.name.replace(/[&<>"]/g, '')}.</li>`;
     if (focus >= 0) document.querySelectorAll<HTMLElement>('#moonnext [data-t]')[focus]?.focus({ preventScroll: true });
   }
-  private when(t: number, ms: number) {
-    const n = daysBetween(t, ms, state.place.tz);
-    return n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : n < 60 ? `En ${n} días` : n < 700 ? `En ${Math.round(n / 30.44)} meses` : `En ${Math.round(n / 365.25)} años`;
-  }
+  private when(t: number, ms: number) { return whenText(t, ms, state.place.tz); }
   private date(t: number, ms: number) {
     const tz = state.place.tz, year = localDate(t, tz).y !== localDate(ms, tz).y;
     return `${upper(new Intl.DateTimeFormat('es-CL', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) }).format(ms))}, ${hourMinute(ms, tz)}`;

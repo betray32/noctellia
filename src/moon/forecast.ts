@@ -86,6 +86,16 @@ export function daysBetween(a: number, b: number, tz: string) {
   return n(b) - n(a);
 }
 
+export function whenText(t: number, ms: number, tz: string) {
+  const n = daysBetween(t, ms, tz);
+  return n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : n < 60 ? `En ${n} días` : n < 700 ? `En ${Math.round(n / 30.44)} meses` : `En ${Math.round(n / 365.25)} años`;
+}
+/** Lo próximo que vale la pena contar en una línea: un eclipse cercano, o la siguiente luna nueva o llena. */
+export function nextMoonEvent(ms: number, p: Place): { name: string; ms: number } {
+  const e = nextLunarEclipse(ms, p); if (e && daysBetween(ms, e.ms, p.tz) <= 30) return { name: 'Eclipse de Luna', ms: e.ms };
+  return nextPhases(ms, 2).find((q) => q.quarter % 2 === 0)!;
+}
+
 /** Contorno SVG de la parte iluminada, centrado en 0,0. Desde el hemisferio sur se ve al revés. */
 export function litPath(age: number, r: number, south: boolean) {
   const a = ((age % 360) + 360) % 360, right = (a < 180) !== south, c = Math.cos((a * Math.PI) / 180), out = right ? 1 : 0;

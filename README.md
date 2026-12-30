@@ -9,6 +9,7 @@ El cielo sobre ti, en 3D. Una app de escritorio para mirar la cúpula celeste de
 - Zoom con la rueda desde el cielo completo hasta los anillos de Saturno. Al acercarte aparecen más estrellas.
 - Mapa de todo el cielo, binoculares, rastro de estrellas y luz roja para salir a observar.
 - Fichas de los astros y lecciones guiadas.
+- Planificador: las próximas 30 noches según sus horas de cielo oscuro y sin Luna.
 
 **Sol**
 - Hora dorada, hora azul, salida, puesta y crepúsculos.
@@ -29,7 +30,11 @@ La app elige sola entre dos calidades según la tarjeta de video, y baja a liger
 
 ## Widget
 
-El botón **Widget** (tecla `W`) cambia la app por una ventana pequeña con la hora, la próxima hora dorada y el cielo de este momento. Arrástrala donde quieras: recuerda su lugar. Mientras está abierta, el motor 3D queda detenido.
+El botón **Widget** (tecla `W`) cambia la app por una ventana pequeña con la hora, la próxima hora dorada, el próximo evento de la Luna y el cielo de este momento. Arrástrala donde quieras: recuerda su lugar. Mientras está abierta, el motor 3D queda detenido.
+
+## Avisos
+
+En **Capas** puedes activar avisos de escritorio: 15 minutos antes de la hora dorada de la tarde, un día y una hora antes de un eclipse visible, y la tarde de una superluna. Vienen apagados y llegan solo mientras Noctellia o su widget estén abiertos.
 
 ## Usarla
 
