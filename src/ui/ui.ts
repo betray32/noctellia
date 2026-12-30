@@ -1,4 +1,4 @@
-import { altAz, apply, bodyState, clamp, compass, dayBounds, localDate, localToUtc, moonAge, moonPhaseName, riseSet, skyMatrix, sunAltAz, sunDay, toAltAz, type Phase, type Place, type SunDay } from '../astro.ts';
+import { altAz, apply, bodyState, clamp, compass, dayBounds, localDate, localToUtc, moonAge, moonPhaseName, riseSet, sameClock, shiftDays, skyMatrix, sunAltAz, sunDay, toAltAz, type Phase, type Place, type SunDay } from '../astro.ts';
 import { BODY_TEXT, lessons, type Lesson, type Scene } from '../content.ts';
 import type { Objects, Thing } from '../objects.ts';
 import { plain } from '../objects.ts';
@@ -68,11 +68,11 @@ export class UI {
     on('#fox', () => { this.open = !this.open; this.renderGuide(); });
     on('#play', () => this.togglePlay());
     $<HTMLSelectElement>('#rate').onchange = (e) => { state.rate = +(e.target as HTMLSelectElement).value; state.playing = true; if (state.rate !== 1) state.live = false; this.syncToggles(); };
-    const step = (d: number) => { const { y, m, d: day } = localDate(state.time, state.place.tz), into = state.time - this.day.start; a.setTime(localToUtc(y, m, day + d, 0, state.place.tz) + into); };
+    const step = (d: number) => a.setTime(shiftDays(state.time, d, state.place.tz));
     on('#prev', () => step(-1)); on('#next', () => step(1));
     const di = $<HTMLInputElement>('#date input'); on('#date', () => { const { y, m, d } = localDate(state.time, state.place.tz); di.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; di.showPicker(); });
     di.onclick = (e) => e.stopPropagation();
-    di.onchange = () => { const [y, m, d] = di.value.split('-').map(Number); if (y > 1600 && y < 2400) a.setTime(localToUtc(y, m, d, 0, state.place.tz) + (state.time - this.day.start)); };
+    di.onchange = () => { const [y, m, d] = di.value.split('-').map(Number); if (y > 1600 && y < 2400) a.setTime(sameClock(state.time, y, m, d, state.place.tz)); };
     document.querySelectorAll<HTMLInputElement>('[data-layer]').forEach((i) => (i.onchange = () => { state.layers[i.dataset.layer as keyof Layers] = i.checked; if (!this.lesson) save(); }));
     $<HTMLInputElement>('#red').onchange = (e) => { state.red = (e.target as HTMLInputElement).checked; document.documentElement.classList.toggle('red', state.red); };
     $<HTMLInputElement>('#bortle').oninput = (e) => { state.bortle = +(e.target as HTMLInputElement).value; if (!this.lesson) save(); this.syncToggles(); };
@@ -108,7 +108,7 @@ export class UI {
     $<HTMLSelectElement>('#rate').value = String([1, 60, 600, 3600, 86164].includes(state.rate) ? state.rate : 600);
     $('#nowBtn').hidden = state.live; $<HTMLSelectElement>('#quality').value = state.quality; $('#quality option').textContent = state.quality === 'auto' ? `Automática (${state.lite ? 'ligera' : 'alta'})` : 'Automática';
     $('#tools').hidden = !sky; $('#sun').hidden = $('#sunview').hidden = state.mode !== 'sun'; $('#moon').hidden = $('#moonnext').hidden = state.mode !== 'moon'; if (!sky) $('#layers').hidden = true;
-    $('#guide').hidden = !sky && !this.lesson; $('#guide').style.left = sky ? '' : '370px'; $('#card').hidden = !sky || !state.selected;
+    $('#guide').hidden = state.mode === 'moon' || (!sky && !this.lesson); $('#guide').style.left = sky ? '' : '370px'; $('#card').hidden = !sky || !state.selected;
     $('#place span').textContent = state.place.name;
   }
 

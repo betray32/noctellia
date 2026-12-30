@@ -127,10 +127,19 @@ export const tzOffset = (ms: number, tz: string) => {
 };
 /** Instante UTC de una fecha y hora civil. Acepta días fuera de rango, como Date.UTC. */
 export function localToUtc(y: number, m: number, d: number, h: number, tz: string) {
-  const wall = Date.UTC(y, m - 1, d, h);
-  const guess = wall - tzOffset(wall, tz);
-  return wall - tzOffset(guess, tz);
+  return wallToUtc(Date.UTC(y, m - 1, d, h), tz);
 }
+/** `wall` es la hora del reloj escrita como si fuera UTC. Si esa hora no existe por el cambio de hora, vale la primera que sigue. */
+function wallToUtc(wall: number, tz: string) {
+  const guess = wall - tzOffset(wall, tz), ms = wall - tzOffset(guess, tz);
+  return ms + tzOffset(ms, tz) === wall ? ms : Math.max(ms, guess);
+}
+/** La misma hora del reloj en otra fecha. Sumar 24 h no sirve: hay días de 23 y de 25 horas. */
+export function sameClock(ms: number, y: number, m: number, d: number, tz: string) {
+  const p = parts(ms, tz);
+  return wallToUtc(Date.UTC(y, m - 1, d, p.hour, p.minute, p.second), tz) + (((ms % 1000) + 1000) % 1000);
+}
+export function shiftDays(ms: number, n: number, tz: string) { const { y, m, d } = localDate(ms, tz); return sameClock(ms, y, m, d + n, tz); }
 export function localDate(ms: number, tz: string) { const p = parts(ms, tz); return { y: p.year, m: p.month, d: p.day }; }
 export function dayBounds(ms: number, tz: string): [number, number] {
   const { y, m, d } = localDate(ms, tz);

@@ -3,7 +3,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import './style.css';
 if (window.noctellia?.platform === 'darwin') document.documentElement.classList.add('mac');
 import * as THREE from 'three';
-import { DEG, clamp, dot, fromAltAz, table, type Vec3 } from './astro.ts';
+import { DEG, clamp, dot, fromAltAz, shiftDays, table, type Vec3 } from './astro.ts';
 import { Engine } from './engine.ts';
 import { Objects } from './objects.ts';
 import { STRIDE, loadCatalog, starDir, starHip, starMag } from './sky/catalog.ts';
@@ -43,6 +43,7 @@ const actions: Actions = {
   quality(q) { state.quality = q; slow = 0; applyQuality(); save(); ui.syncToggles(); },
   goTo(id, fov) {
     const t = things.get(id); if (!t) return;
+    sky.updateTime(performance.now()); // la hora pudo cambiar en este mismo clic
     if (W < 1500) ui.collapse();
     if (state.binoculars) actions.binoculars(false);
     // Si el astro está bajo el horizonte, el suelo se aparta mientras dure la visita.
@@ -82,10 +83,10 @@ stage.addEventListener('pointermove', (e) => {
 const release = (e: PointerEvent) => { pointers.delete(e.pointerId); stage.classList.remove('dragging'); if (e.type === 'pointerup' && down && !down.moved) { const id = pick(e.clientX, e.clientY); if (id || !state.selected) actions.select(id); else actions.select(null); } if (!pointers.size) { down = null; nav.release(); } };
 stage.addEventListener('pointerup', release); stage.addEventListener('pointercancel', release);
 // En el modo Luna, arrastrar recorre los días: el ancho de media ventana equivale a una lunación.
-const shiftDays = (n: number) => actions.setTime(state.time + n * 86400000);
+const stepDay = (n: number) => actions.setTime(shiftDays(state.time, n, state.place.tz));
 let turning: { x: number; time: number } | null = null;
 stage.addEventListener('pointerdown', (e) => { if (state.mode !== 'moon') return; stage.setPointerCapture(e.pointerId); turning = { x: e.clientX, time: state.time }; stage.classList.add('dragging'); });
-stage.addEventListener('pointermove', (e) => { if (turning && e.clientX !== turning.x) actions.setTime(turning.time + Math.round(((e.clientX - turning.x) / (W * 0.5)) * 29.53) * 86400000); });
+stage.addEventListener('pointermove', (e) => { if (turning && e.clientX !== turning.x) actions.setTime(shiftDays(turning.time, Math.round(((e.clientX - turning.x) / (W * 0.5)) * 29.53), state.place.tz)); });
 for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, () => { turning = null; stage.classList.remove('dragging'); });
 stage.addEventListener('pointerleave', () => { hover = { x: -1, y: -1, dirty: true }; });
 stage.addEventListener('dblclick', (e) => { if (state.mode !== 'sky') return; const id = pick(e.clientX, e.clientY), t = id && things.get(id); if (t) actions.goTo(t.id, t.zoom); else nav.zoom(0.5, { x: e.clientX, y: e.clientY }); });
@@ -97,10 +98,13 @@ addEventListener('keydown', (e) => {
   const keys: Record<string, () => void> = {
     '/': () => ui.focusSearch(), l: () => actions.setMode(state.mode === 'moon' ? 'sky' : 'moon'), w: () => void window.noctellia?.openWidget(), b: () => state.mode === 'sky' && actions.binoculars(), r: () => state.mode === 'sky' && actions.trails(), e: () => state.mode === 'sky' && actions.stars(), m: () => state.mode === 'sky' && actions.map(), '+': () => nav.zoom(0.75), '=': () => nav.zoom(0.75), '-': () => nav.zoom(1 / 0.75),
     arrowleft: () => { nav.follow = null; nav.turn(-s, 0); }, arrowright: () => { nav.follow = null; nav.turn(s, 0); }, arrowup: () => { nav.follow = null; nav.turn(0, s); }, arrowdown: () => { nav.follow = null; nav.turn(0, -s); }, escape: () => actions.select(null), c: () => { state.layers.figures = !state.layers.figures; ui.syncToggles(); save(); },
-    ...(state.mode === 'moon' && { arrowleft: () => shiftDays(-1), arrowright: () => shiftDays(1) }),
+    ...(state.mode === 'moon' && { arrowleft: () => stepDay(-1), arrowright: () => stepDay(1) }),
   };
   if (e.key === ' ' && !inButton) { e.preventDefault(); ui.togglePlay(); return; }
-  const f = keys[e.key.toLowerCase()]; if (f) { e.preventDefault(); f(); }
+  // Estas mueven o cambian el cielo: en los otros modos actuarían sobre algo que no se ve.
+  const key = e.key.toLowerCase(), skyOnly = ['+', '=', '-', 'c', 'arrowup', 'arrowdown', ...(state.mode === 'moon' ? [] : ['arrowleft', 'arrowright'])];
+  if (state.mode !== 'sky' && skyOnly.includes(key)) return;
+  const f = keys[key]; if (f) { e.preventDefault(); f(); }
 });
 
 // ---------- Selección y etiquetas ----------

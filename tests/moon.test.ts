@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { daysBetween, earthShadow, eclipseNow, litPath, moonMonth, nextLunarEclipse, nextPhases, nextSolarEclipse, nextSupermoon, SUPERMOON_KM } from '../src/moon/forecast.ts';
-import { localDate, localToUtc, type Place } from '../src/astro.ts';
+import { dayBounds, localDate, localToUtc, shiftDays, type Place } from '../src/astro.ts';
 
 const SCL: Place = { name: 'Santiago', detail: '', lat: -33.45, lon: -70.667, tz: 'America/Santiago' };
 const MADRID: Place = { name: 'Madrid', detail: '', lat: 40.42, lon: -3.7, tz: 'Europe/Madrid' };
@@ -42,4 +42,18 @@ test('los días se cuentan por fecha local, no por horas', () => {
 });
 test('el dibujo de la fase se invierte entre hemisferios', () => {
   assert.notEqual(litPath(45, 10, false), litPath(45, 10, true)); assert.equal(litPath(45, 10, true), litPath(315, 10, false));
+});
+test('cada día empieza y termina en su fecha, aunque la medianoche no exista', () => {
+  for (const tz of ['America/Santiago', 'America/Havana', 'Africa/Cairo', 'Asia/Beirut']) for (let i = 1; i <= 365; i++) {
+    const noon = localToUtc(2026, 1, i, 12, tz), [a, b] = dayBounds(noon, tz), d = localDate(noon, tz);
+    assert.deepEqual(localDate(a, tz), d); assert.deepEqual(localDate(b - 1, tz), d);
+  }
+});
+test('avanzar un día cambia la fecha en uno, también con cambio de hora', () => {
+  for (const h of [0, 12, 23]) for (let i = 1; i <= 365; i++) { const t = localToUtc(2026, 1, i, h, SCL.tz) + 1800000; assert.equal(daysBetween(t, shiftDays(t, 1, SCL.tz), SCL.tz), 1); assert.equal(daysBetween(t, shiftDays(t, -1, SCL.tz), SCL.tz), -1); }
+});
+test('un eclipse se anuncia hasta que la Luna sale, aunque ya haya pasado el máximo', () => {
+  for (let y = 2024; y < 2045; y++) for (const lon of [-120, -70, 0, 60, 120]) {
+    const p = { ...SCL, lon }, e = nextLunarEclipse(Date.UTC(y, 0, 1), p)!; near(nextLunarEclipse(e.ms - 60000, p)!.ms, e.ms, 3);
+  }
 });

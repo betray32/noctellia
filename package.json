@@ -1,7 +1,7 @@
 {
   "name": "noctellia",
   "productName": "Noctellia",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "El cielo sobre ti, en 3D: cúpula celeste, hora dorada y astronomía para aprender mirando.",
   "main": "electron/main.cjs",
   "type": "module",

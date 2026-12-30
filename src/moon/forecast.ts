@@ -47,10 +47,11 @@ export type EclipseKind = 'total' | 'partial' | 'annular';
 export interface Eclipse { kind: EclipseKind; /** Momento en que mejor se ve desde el lugar. */ ms: number }
 /** Próximo eclipse lunar total o parcial que se ve desde el lugar. Los penumbrales casi no se notan y se omiten. */
 export function nextLunarEclipse(ms: number, p: Place): Eclipse | null {
-  let e = A.SearchLunarEclipse(new Date(ms));
+  // Se busca desde antes: la Luna puede salir ya eclipsada, después del máximo.
+  let e = A.SearchLunarEclipse(new Date(ms - 4 * 3600000));
   for (let i = 0; i < 40; i++, e = A.NextLunarEclipse(e.peak)) {
     if (e.kind === A.EclipseKind.Penumbral) continue;
-    const peak = e.peak.date.getTime();
+    const peak = e.peak.date.getTime(); if (peak < ms && altAz('Moon', peak, p).alt > 0) continue;
     // Desde el máximo hacia afuera: el primer instante con la Luna sobre el horizonte.
     for (let d = 0; d < e.sd_partial; d += 2) for (const at of [peak - d * 60000, peak + d * 60000]) {
       if (at >= ms && altAz('Moon', at, p).alt > 0) return { kind: d < e.sd_total ? 'total' : 'partial', ms: at };
